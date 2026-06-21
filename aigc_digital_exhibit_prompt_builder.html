@@ -1,0 +1,383 @@
+<h2 class="sr-only">数字展项 AIGC 提示词生成器,按展项形态、空间主调、交互方式、显示载体、屏体内容、灯光与暗场、装置与人物、镜头视角、画面氛围等维度逐项勾选,右侧实时生成中英文双语提示词。</h2>
+<style>
+.pb{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:6px 0 1rem;min-height:200px}
+.pb .col h4{font-size:13px;font-weight:500;color:var(--color-text-secondary);margin:14px 0 8px;letter-spacing:.02em;display:flex;align-items:center;gap:6px}
+.pb .col h4 i{font-size:14px;color:var(--color-text-tertiary)}
+.pb .col h4:first-child{margin-top:0}
+.pb .opts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}
+.pb .opt{font-size:12px;padding:6px 10px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-primary);cursor:pointer;color:var(--color-text-secondary);user-select:none;line-height:1.3;transition:.12s}
+.pb .opt:hover{border-color:var(--color-border-secondary);color:var(--color-text-primary)}
+.pb .opt.on{background:var(--color-background-info);border-color:var(--color-border-info);color:var(--color-text-info);font-weight:500}
+.pb .opt.solo.on{background:#185FA5;border-color:#185FA5;color:#fff}
+.pb .right{position:sticky;top:0;align-self:start}
+.out{background:var(--color-background-secondary);border-radius:var(--border-radius-lg);padding:14px 16px;margin-bottom:10px}
+.out .lab{font-size:11px;color:var(--color-text-tertiary);letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center}
+.out .lab button{font-size:11px;padding:3px 9px;background:transparent;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);cursor:pointer;color:var(--color-text-secondary);transition:.12s}
+.out .lab button:hover{background:var(--color-background-primary);color:var(--color-text-primary)}
+.out .lab button.ok{background:var(--color-background-success);border-color:var(--color-border-success);color:var(--color-text-success)}
+.out .txt{font-family:var(--font-mono);font-size:12.5px;line-height:1.65;color:var(--color-text-primary);word-break:break-word;white-space:pre-wrap}
+.out.neg .txt{color:var(--color-text-danger);font-size:11.5px}
+.param{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:6px}
+.param .pp{background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);padding:8px 10px}
+.param .pp .k{font-size:10.5px;color:var(--color-text-tertiary);letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}
+.param .pp .v{font-family:var(--font-mono);font-size:12px;color:var(--color-text-primary)}
+.tipbar{font-size:11.5px;color:var(--color-text-tertiary);margin:8px 0 0;line-height:1.55}
+.toolbar{display:flex;gap:8px;align-items:center;padding:10px 12px;background:var(--color-background-primary);border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);margin-bottom:12px;flex-wrap:wrap}
+.toolbar label{font-size:11.5px;color:var(--color-text-secondary)}
+.toolbar select{font-size:12px;padding:5px 8px;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);background:var(--color-background-primary)}
+.toolbar .sp{flex:1}
+.toolbar button{font-size:11.5px;padding:5px 10px;background:transparent;border:0.5px solid var(--color-border-tertiary);border-radius:var(--border-radius-md);cursor:pointer;color:var(--color-text-secondary)}
+.toolbar button:hover{background:var(--color-background-secondary);color:var(--color-text-primary)}
+@media (max-width:680px){.pb{grid-template-columns:1fr}.pb .right{position:static}}
+</style>
+
+<div class="toolbar">
+  <i class="ti ti-tool" style="font-size:14px;color:var(--color-text-tertiary)" aria-hidden="true"></i>
+  <label>AIGC 工具</label>
+  <select id="tool">
+    <option value="mj">Midjourney</option>
+    <option value="sd">Stable Diffusion / Flux</option>
+    <option value="jm">即梦 / 可灵 / 文心</option>
+    <option value="dalle">DALL·E 3 / GPT</option>
+  </select>
+  <div class="sp"></div>
+  <label style="font-size:11.5px;color:var(--color-text-secondary)">示例类型</label>
+  <select id="preset">
+    <option value="cave">CAVE 沉浸空间</option>
+    <option value="led">巨幅 LED 主形象墙</option>
+    <option value="ai">AI 数字人讲解</option>
+    <option value="vr">大空间 VR</option>
+    <option value="dome">球幕影院</option>
+    <option value="proj">互动投影空间</option>
+    <option value="sim">模拟驾驶舱</option>
+    <option value="robot">机械臂表演</option>
+  </select>
+  <button id="presetBtn"><i class="ti ti-sparkles" style="font-size:12px;vertical-align:-1px;margin-right:3px" aria-hidden="true"></i>加载示例</button>
+  <button id="resetBtn"><i class="ti ti-refresh" style="font-size:12px;vertical-align:-1px;margin-right:3px" aria-hidden="true"></i>清空</button>
+</div>
+
+<div class="pb">
+  <div class="col">
+
+    <h4><i class="ti ti-device-tv" aria-hidden="true"></i>展项形态（单选)</h4>
+    <div class="opts" data-group="form" data-mode="solo">
+      <div class="opt" data-cn="巨幅 LED 主形象墙,无缝拼接" data-en="massive seamless LED feature wall, ultra-high resolution">巨幅 LED 主墙</div>
+      <div class="opt" data-cn="超大触摸互动桌,多人协作" data-en="large multi-touch interactive table, collaborative multi-user">触摸互动桌</div>
+      <div class="opt" data-cn="互动投影空间,墙地一体" data-en="interactive projection room, wall and floor unified">互动投影空间</div>
+      <div class="opt" data-cn="CAVE 多面沉浸式空间" data-en="CAVE multi-faced immersive cube room, walls and ceiling and floor">CAVE 沉浸空间</div>
+      <div class="opt" data-cn="环幕 / 弧幕影院 270° 包裹" data-en="curved 270 degree wrap-around screen theater">环幕影院</div>
+      <div class="opt" data-cn="球幕 / 穹幕影院,半球内投" data-en="planetarium dome theater, hemispherical projection">球幕影院</div>
+      <div class="opt" data-cn="VR 影院多座位同步" data-en="VR theater with rows of seated headset users">VR 影院</div>
+      <div class="opt" data-cn="大空间 VR 自由行走,多人无线背包" data-en="location-based VR free-roaming, wireless backpack multi-user">大空间 VR</div>
+      <div class="opt" data-cn="AR / MR 头显展项,虚实叠加" data-en="AR MR headset display, virtual and real overlay">AR / MR 头显</div>
+      <div class="opt" data-cn="全息柜 / 幻影成像 360°" data-en="holographic showcase, Peppers ghost 360 degree">全息成像柜</div>
+      <div class="opt" data-cn="透明 OLED 屏叠加实物" data-en="transparent OLED screen overlaying physical artifact">透明 OLED 屏</div>
+      <div class="opt" data-cn="数字沙盘 + 投影 Mapping" data-en="physical sandbox with projection mapping, urban planning">数字沙盘</div>
+      <div class="opt" data-cn="模拟驾驶 / 飞行 / 航行舱,6DoF 动感平台" data-en="6DoF motion simulator cockpit, driving flying">模拟器驾驶舱</div>
+      <div class="opt" data-cn="工业机械臂互动表演" data-en="industrial robotic arm interactive performance">机械臂展项</div>
+      <div class="opt" data-cn="AI 数字人讲解员,实时对话" data-en="AI digital human guide, real-time conversation, MetaHuman">AI 数字人</div>
+      <div class="opt" data-cn="互动地面投影,踩踏感应" data-en="interactive floor projection with footstep sensing">互动地面投影</div>
+      <div class="opt" data-cn="机械动态装置 / 仿生装置" data-en="kinetic mechanical art installation, moving sculpture">机械动态装置</div>
+      <div class="opt" data-cn="数据可视化大屏" data-en="data visualization mega-screen, real-time dashboards">数据可视化屏</div>
+    </div>
+
+    <h4><i class="ti ti-palette" aria-hidden="true"></i>空间主调（单选)</h4>
+    <div class="opts" data-group="tone" data-mode="solo">
+      <div class="opt" data-cn="科技未来数字沉浸" data-en="futuristic digital immersive, glowing sci-fi">科技未来</div>
+      <div class="opt" data-cn="深沉暗场,衬托发光屏体" data-en="dark ambient setting accentuating glowing screens">深沉暗场</div>
+      <div class="opt" data-cn="庄重肃穆纪念性数字" data-en="solemn memorial digital, restrained reverent">庄重纪念性</div>
+      <div class="opt" data-cn="历史厚重 + 现代数字" data-en="historical archive aesthetic blended with modern digital">历史 + 数字</div>
+      <div class="opt" data-cn="自然生态有机数字" data-en="natural biophilic digital, organic green tech">自然生态</div>
+      <div class="opt" data-cn="沉浸戏剧叙事场景" data-en="cinematic immersive narrative environment, theatrical">沉浸戏剧</div>
+      <div class="opt" data-cn="活泼亲子科普" data-en="playful kid-friendly educational, bright cheerful">亲子科普</div>
+      <div class="opt" data-cn="工业粗野 + 数字交叉" data-en="industrial brutalist crossed with digital tech">工业 + 数字</div>
+      <div class="opt" data-cn="东方雅致 + 数字" data-en="oriental refined poetic with digital media">东方 + 数字</div>
+      <div class="opt" data-cn="商业品牌秀场" data-en="luxury brand showroom theatrical">品牌秀场</div>
+    </div>
+
+    <h4><i class="ti ti-hand-finger" aria-hidden="true"></i>交互方式（多选 1–3）</h4>
+    <div class="opts" data-group="interaction" data-mode="multi" data-max="3">
+      <div class="opt" data-cn="触摸点击,多点电容" data-en="multi-touch capacitive interaction">触摸交互</div>
+      <div class="opt" data-cn="手势体感,深度相机识别" data-en="gesture body sensing, depth camera tracking">手势体感</div>
+      <div class="opt" data-cn="全身动作捕捉,踩踏挥手" data-en="full body motion capture, walking gesturing">全身动捕</div>
+      <div class="opt" data-cn="语音对话,自然语言交互" data-en="voice conversation, natural language interaction">语音对话</div>
+      <div class="opt" data-cn="道具手柄 / 实物追踪" data-en="prop based interaction, tracked physical object">道具交互</div>
+      <div class="opt" data-cn="VR 手柄 + 头部追踪" data-en="VR controllers with head tracking, 6DoF">VR 手柄</div>
+      <div class="opt" data-cn="AR 平板 / 手机扫描" data-en="AR tablet phone scanning, marker recognition">AR 扫描</div>
+      <div class="opt" data-cn="机械装置驱动,转动按压" data-en="mechanical input device, crank press lever">机械按键装置</div>
+      <div class="opt" data-cn="眼动追踪 / 注视" data-en="eye tracking gaze interaction">眼动注视</div>
+      <div class="opt" data-cn="多人协作 / 群体共创" data-en="multi-user collaborative co-creation">多人协作</div>
+    </div>
+
+    <h4><i class="ti ti-stack-2" aria-hidden="true"></i>显示载体（多选 1–3)</h4>
+    <div class="opts" data-group="display" data-mode="multi" data-max="3">
+      <div class="opt" data-cn="LED 小间距高清屏,无缝" data-en="fine-pitch LED screen, seamless ultra-HD">LED 小间距</div>
+      <div class="opt" data-cn="多通道工程投影融合" data-en="multi-channel projector edge blending">投影融合</div>
+      <div class="opt" data-cn="3D Mapping 异形面投影" data-en="3D mapping onto irregular surface or sculpture">3D Mapping</div>
+      <div class="opt" data-cn="透明屏 / 透明 OLED" data-en="transparent OLED display panel">透明屏</div>
+      <div class="opt" data-cn="柔性屏 / 曲面屏" data-en="flexible curved display screen">曲面屏</div>
+      <div class="opt" data-cn="纱幕 / 水雾幕投影" data-en="gauze screen or water mist projection">纱幕水幕</div>
+      <div class="opt" data-cn="全息柜镜面反射成像" data-en="holographic showcase, mirror reflection floating image">全息镜面</div>
+      <div class="opt" data-cn="LED 地屏 + 天幕" data-en="LED floor and ceiling screens, full envelopment">LED 地天屏</div>
+      <div class="opt" data-cn="VR / AR 头戴设备" data-en="VR AR head-mounted display, MetaQuest Vision Pro">VR/AR 头显</div>
+    </div>
+
+    <h4><i class="ti ti-presentation" aria-hidden="true"></i>屏体内容呈现（多选 1–2）</h4>
+    <div class="opts" data-group="screen" data-mode="multi" data-max="2">
+      <div class="opt" data-cn="抽象数据粒子流" data-en="abstract data particle flow, generative visualization">数据粒子流</div>
+      <div class="opt" data-cn="实景动态长卷" data-en="dynamic panoramic scenery scroll">动态长卷</div>
+      <div class="opt" data-cn="信息图表 / 仪表盘" data-en="infographic dashboard, real-time charts">信息图表</div>
+      <div class="opt" data-cn="文物 3D 高清旋转展示" data-en="3D artifact rotation, ultra-detailed">文物 3D 展示</div>
+      <div class="opt" data-cn="历史复原场景 CG" data-en="historical CG reconstruction, photorealistic scene">历史复原 CG</div>
+      <div class="opt" data-cn="水墨意境动画" data-en="ink-wash animation, oriental motion graphics">水墨意境</div>
+      <div class="opt" data-cn="电影级 CG 大片" data-en="cinematic CG blockbuster sequence">电影 CG 大片</div>
+      <div class="opt" data-cn="科幻光效 / 流光网格" data-en="sci-fi light effects, flowing grid neon lines">科幻光效</div>
+      <div class="opt" data-cn="数字人 / 虚拟讲解员形象" data-en="digital human virtual presenter, realistic avatar">数字人形象</div>
+      <div class="opt" data-cn="UI 界面 / 交互菜单" data-en="UI interface, interactive menu graphics">UI 界面</div>
+    </div>
+
+  </div>
+  <div class="col">
+
+    <h4><i class="ti ti-bulb" aria-hidden="true"></i>灯光与暗场（多选 1–3）</h4>
+    <div class="opts" data-group="light" data-mode="multi" data-max="3">
+      <div class="opt" data-cn="完全暗场环境,只屏体发光" data-en="completely dark room, only screens glowing">全暗场</div>
+      <div class="opt" data-cn="低环境照度衬托屏体" data-en="low ambient light accentuating screens">低照度衬屏</div>
+      <div class="opt" data-cn="冷色 RGB 蓝紫青点缀" data-en="cool RGB blue purple cyan accents">RGB 冷点缀</div>
+      <div class="opt" data-cn="线性灯带嵌入造型缝隙" data-en="linear LED strips recessed in seams">线性灯带</div>
+      <div class="opt" data-cn="戏剧追光打人物" data-en="dramatic spotlight on person, theatrical">戏剧追光</div>
+      <div class="opt" data-cn="动态光与屏体内容联动" data-en="dynamic lighting synchronized with screen content">联动动态光</div>
+      <div class="opt" data-cn="霓虹流光线条墙顶地" data-en="neon streaming lines on walls ceiling floor">霓虹流光</div>
+      <div class="opt" data-cn="薄雾 / 体积光氛围" data-en="haze and volumetric light atmosphere">体积光雾感</div>
+      <div class="opt" data-cn="温和 3500K 中性环境光" data-en="warm 3500K neutral ambient light">3500K 中性</div>
+    </div>
+
+    <h4><i class="ti ti-armchair" aria-hidden="true"></i>装置与设备细节（多选 1–2）</h4>
+    <div class="opts" data-group="device" data-mode="multi" data-max="2">
+      <div class="opt" data-cn="6DoF 动感平台座舱可见" data-en="6DoF motion platform cockpit visible">6DoF 平台</div>
+      <div class="opt" data-cn="工业机械臂精密优雅" data-en="industrial robotic arm, precision elegant">工业机械臂</div>
+      <div class="opt" data-cn="头显设备戴在观众头上" data-en="VR headsets worn by visitors">头显佩戴</div>
+      <div class="opt" data-cn="互动桌 / 触摸桌站立观众" data-en="standing visitors around touch table">站桌互动</div>
+      <div class="opt" data-cn="互动按键墙物理装置" data-en="interactive button wall physical control panel">按键墙</div>
+      <div class="opt" data-cn="机械动态装置仿生鸟群" data-en="kinetic mechanical sculpture, bird flock installation">动态机械鸟</div>
+      <div class="opt" data-cn="服务机器人移动讲解" data-en="service robot mobile guide">服务机器人</div>
+      <div class="opt" data-cn="无设备可见,纯空间沉浸" data-en="no visible devices, pure spatial immersion">无设备纯沉浸</div>
+    </div>
+
+    <h4><i class="ti ti-users" aria-hidden="true"></i>观众与人物（单选)</h4>
+    <div class="opts" data-group="people" data-mode="solo">
+      <div class="opt" data-cn="无观众,纯展项空间" data-en="no people, pure exhibit space">无观众</div>
+      <div class="opt" data-cn="1–2 名观众体验中" data-en="1 or 2 visitors experiencing">少量观众</div>
+      <div class="opt" data-cn="一群观众互动,有活力" data-en="group of visitors interacting, lively crowd">人群互动</div>
+      <div class="opt" data-cn="儿童与家长参与" data-en="children with parents participating">亲子参与</div>
+      <div class="opt" data-cn="带背影观众,看向屏体" data-en="silhouettes of visitors viewing screens">背影观众</div>
+      <div class="opt" data-cn="正在拍照打卡的观众" data-en="visitors taking photos, social media moment">拍照打卡</div>
+    </div>
+
+    <h4><i class="ti ti-camera" aria-hidden="true"></i>镜头视角（单选)</h4>
+    <div class="opts" data-group="camera" data-mode="solo">
+      <div class="opt" data-cn="一点透视正对屏体" data-en="one-point perspective facing the screen">正面一点透视</div>
+      <div class="opt" data-cn="两点透视斜视全景" data-en="two-point perspective wide environmental view">两点透视全景</div>
+      <div class="opt" data-cn="低机位仰视屏体震撼" data-en="low angle looking up at screen, monumental">低机位仰视</div>
+      <div class="opt" data-cn="人视角度,观众视点" data-en="eye-level visitor perspective, first-person">人视角度</div>
+      <div class="opt" data-cn="过肩镜头,看观众与屏体" data-en="over-the-shoulder shot, visitor and screen">过肩镜头</div>
+      <div class="opt" data-cn="鸟瞰全景显示整体空间" data-en="aerial overview showing whole space">鸟瞰全景</div>
+      <div class="opt" data-cn="电影宽幅 2.39:1" data-en="cinematic 2.39:1 ultra-wide">电影宽幅</div>
+      <div class="opt" data-cn="鱼眼广角覆盖全沉浸" data-en="fisheye ultra-wide capturing full immersion">鱼眼广角</div>
+    </div>
+
+    <h4><i class="ti ti-sparkles" aria-hidden="true"></i>画面质感（多选 1–3）</h4>
+    <div class="opts" data-group="quality" data-mode="multi" data-max="3">
+      <div class="opt" data-cn="超写实建筑摄影质感" data-en="ultra-realistic architectural photography">超写实摄影</div>
+      <div class="opt" data-cn="高端商业渲染 V-Ray" data-en="premium commercial render, V-Ray Octane style">商业渲染</div>
+      <div class="opt" data-cn="电影感调色与景深" data-en="cinematic color grading shallow depth of field">电影调色</div>
+      <div class="opt" data-cn="赛博朋克霓虹氛围" data-en="cyberpunk neon ambiance">赛博朋克</div>
+      <div class="opt" data-cn="纪录片真实质感" data-en="documentary realism, photojournalistic">纪录片真实</div>
+      <div class="opt" data-cn="科幻大片质感" data-en="sci-fi blockbuster cinematic quality">科幻大片</div>
+      <div class="opt" data-cn="柔光漫反射,氛围感" data-en="soft diffused light, moody atmosphere">柔光漫反射</div>
+      <div class="opt" data-cn="HDR 高动态范围" data-en="HDR high dynamic range">HDR</div>
+      <div class="opt" data-cn="8K 超清细节" data-en="8K ultra-detailed">8K 超清</div>
+    </div>
+
+    <h4><i class="ti ti-text-recognition" aria-hidden="true"></i>自定义关键词</h4>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="customCn" type="text" placeholder="额外中文关键词,如:项目主题 / 内容主题 / 特殊要求…" style="font-size:12.5px"/>
+      <input id="customEn" type="text" placeholder="extra English keywords, e.g. space exhibition, ocean theme…" style="font-size:12.5px"/>
+    </div>
+
+  </div>
+</div>
+
+<div class="right">
+  <div class="out">
+    <div class="lab">中文提示词 · Chinese prompt <button id="copyCn"><i class="ti ti-copy" style="font-size:11px" aria-hidden="true"></i> 复制</button></div>
+    <div class="txt" id="outCn">请从左侧勾选,提示词将在这里实时生成。</div>
+  </div>
+  <div class="out">
+    <div class="lab">英文提示词 · English prompt <button id="copyEn"><i class="ti ti-copy" style="font-size:11px" aria-hidden="true"></i> 复制</button></div>
+    <div class="txt" id="outEn">Select options on the left to build your prompt.</div>
+  </div>
+  <div class="out neg">
+    <div class="lab">负面词 · Negative prompt <button id="copyNeg"><i class="ti ti-copy" style="font-size:11px" aria-hidden="true"></i> 复制</button></div>
+    <div class="txt" id="outNeg">low quality, blurry, distorted, cluttered, watermark, logo, signature, oversaturated, cheap plastic look, fake CGI feeling, screen moire artifacts, ugly UI, generic stock interior, fake people, deformed hands, low-end LED moire</div>
+  </div>
+  <div class="param" id="paramBox"></div>
+  <div class="tipbar" id="tipbar">提示:勾选展项形态 + 主调 + 显示载体三项即可生成可用提示词;交互、灯光、屏体内容会让画面更具体。</div>
+</div>
+
+<script>
+(function(){
+  const groups=['form','tone','interaction','display','screen','light','device','people','camera','quality'];
+  const state={};
+  groups.forEach(g=>state[g]=[]);
+
+  document.querySelectorAll('.opts').forEach(grp=>{
+    const g=grp.dataset.group;
+    const mode=grp.dataset.mode;
+    const max=parseInt(grp.dataset.max||'99',10);
+    grp.querySelectorAll('.opt').forEach(o=>{
+      if(mode==='solo') o.classList.add('solo');
+      o.addEventListener('click',()=>{
+        const cn=o.dataset.cn,en=o.dataset.en;
+        if(mode==='solo'){
+          if(state[g][0]&&state[g][0].cn===cn){state[g]=[];o.classList.remove('on')}
+          else{state[g]=[{cn,en}];grp.querySelectorAll('.opt').forEach(x=>x.classList.remove('on'));o.classList.add('on')}
+        }else{
+          const i=state[g].findIndex(x=>x.cn===cn);
+          if(i>-1){state[g].splice(i,1);o.classList.remove('on')}
+          else if(state[g].length<max){state[g].push({cn,en});o.classList.add('on')}
+        }
+        render();
+      });
+    });
+  });
+
+  const cnIn=document.getElementById('customCn');
+  const enIn=document.getElementById('customEn');
+  cnIn.addEventListener('input',render);
+  enIn.addEventListener('input',render);
+  document.getElementById('tool').addEventListener('change',render);
+
+  const toolPresets={
+    mj:{suffix:' --ar 16:9 --style raw --stylize 300 --v 6.1',params:[['宽高比','--ar 16:9'],['风格','--style raw'],['细节','--stylize 300'],['版本','--v 6.1']]},
+    sd:{suffix:'',params:[['采样器','DPM++ 2M Karras'],['步数','35'],['CFG','6.0'],['尺寸','3840×2160']]},
+    jm:{suffix:'',params:[['宽高比','16:9'],['模型','即梦 3.0 / 可灵 1.6'],['风格','电影感数字空间'],['参考强度','中等']]},
+    dalle:{suffix:'',params:[['尺寸','1792×1024'],['风格','vivid'],['质量','HD'],['说明','叙述式自然语句']]}
+  };
+
+  function render(){
+    const tool=document.getElementById('tool').value;
+    const cnParts=[];
+    const enParts=[];
+    cnParts.push('一个博物馆 / 展馆的数字多媒体展项空间');
+    enParts.push('A museum digital multimedia exhibit installation');
+
+    if(state.form[0]){cnParts.push(state.form[0].cn);enParts.push(state.form[0].en)}
+    if(state.tone[0]){cnParts.push(state.tone[0].cn);enParts.push(state.tone[0].en)}
+    if(state.display.length){
+      cnParts.push('显示载体:'+state.display.map(x=>x.cn).join(' + '));
+      enParts.push('display: '+state.display.map(x=>x.en).join(', '));
+    }
+    if(state.screen.length){
+      cnParts.push('屏体内容:'+state.screen.map(x=>x.cn).join(' / '));
+      enParts.push('screen content: '+state.screen.map(x=>x.en).join(', '));
+    }
+    if(state.interaction.length){
+      cnParts.push('交互:'+state.interaction.map(x=>x.cn).join(' / '));
+      enParts.push('interaction: '+state.interaction.map(x=>x.en).join(', '));
+    }
+    if(state.light.length){
+      cnParts.push('灯光:'+state.light.map(x=>x.cn).join(' + '));
+      enParts.push('lighting: '+state.light.map(x=>x.en).join(', '));
+    }
+    if(state.device.length){
+      cnParts.push('装置:'+state.device.map(x=>x.cn).join(' + '));
+      enParts.push('equipment: '+state.device.map(x=>x.en).join(', '));
+    }
+    if(state.people[0]){cnParts.push('人物:'+state.people[0].cn);enParts.push('people: '+state.people[0].en)}
+    if(state.camera[0]){cnParts.push('镜头:'+state.camera[0].cn);enParts.push('camera: '+state.camera[0].en)}
+    if(state.quality.length){
+      cnParts.push('画面:'+state.quality.map(x=>x.cn).join(','));
+      enParts.push(state.quality.map(x=>x.en).join(', '));
+    }
+    const cnX=cnIn.value.trim();const enX=enIn.value.trim();
+    if(cnX) cnParts.push(cnX);
+    if(enX) enParts.push(enX);
+    cnParts.push('专业建筑摄影,屏体发光真实,材质质感清晰,光影考究,8K 高画质');
+    enParts.push('professional architectural photography, realistic screen glow, sharp materials, considered light, 8K ultra-detailed');
+
+    let cn=cnParts.join(', ');
+    let en=enParts.join(', ');
+    if(tool==='mj') en+=toolPresets.mj.suffix;
+    if(tool==='dalle'){
+      en='Photograph of '+enParts.slice(1).join('. ')+'. '+enParts[0]+'.';
+    }
+    document.getElementById('outCn').textContent=cn;
+    document.getElementById('outEn').textContent=en;
+
+    const pb=document.getElementById('paramBox');
+    pb.innerHTML='';
+    toolPresets[tool].params.forEach(p=>{
+      const d=document.createElement('div');d.className='pp';
+      d.innerHTML='<div class="k">'+p[0]+'</div><div class="v">'+p[1]+'</div>';
+      pb.appendChild(d);
+    });
+
+    const filled=groups.filter(g=>state[g].length).length;
+    let tip='';
+    if(filled<3) tip='提示:勾选展项形态 + 主调 + 显示载体三项即可生成可用提示词。';
+    else if(filled<6) tip='已是可用提示词;再补充交互方式 + 灯光 + 屏体内容会让画面更具体。';
+    else tip='提示词丰满度已较好。若出图过于杂乱,适当减 1–2 项,让画面焦点更突出。';
+    document.getElementById('tipbar').textContent=tip;
+  }
+
+  function copy(id,btn){
+    const t=document.getElementById(id).textContent;
+    navigator.clipboard&&navigator.clipboard.writeText(t).then(()=>{
+      const old=btn.innerHTML;btn.classList.add('ok');btn.innerHTML='<i class="ti ti-check" style="font-size:11px" aria-hidden="true"></i> 已复制';
+      setTimeout(()=>{btn.classList.remove('ok');btn.innerHTML=old},1400);
+    });
+  }
+  document.getElementById('copyCn').addEventListener('click',e=>copy('outCn',e.currentTarget));
+  document.getElementById('copyEn').addEventListener('click',e=>copy('outEn',e.currentTarget));
+  document.getElementById('copyNeg').addEventListener('click',e=>copy('outNeg',e.currentTarget));
+
+  document.getElementById('resetBtn').addEventListener('click',()=>{
+    groups.forEach(g=>state[g]=[]);
+    document.querySelectorAll('.opt').forEach(o=>o.classList.remove('on'));
+    cnIn.value='';enIn.value='';render();
+  });
+
+  const presets={
+    cave:{form:'CAVE 沉浸空间',tone:'科技未来',interaction:['手势体感','多人协作'],display:['多通道工程投影融合','LED 地天屏'],screen:['数据粒子流','科幻光效'],light:['全暗场','RGB 冷点缀','体积光雾感'],device:['无设备纯沉浸'],people:'背影观众',camera:'鱼眼广角',quality:['科幻大片','电影调色','8K 超清']},
+    led:{form:'巨幅 LED 主墙',tone:'科技未来',interaction:[],display:['LED 小间距'],screen:['电影 CG 大片','动态长卷'],light:['深沉暗场','低照度衬屏','线性灯带'],device:[],people:'背影观众',camera:'低机位仰视',quality:['超写实摄影','电影调色','HDR']},
+    ai:{form:'AI 数字人',tone:'科技未来',interaction:['语音对话','眼动注视'],display:['透明屏','LED 小间距'],screen:['数字人形象','UI 界面'],light:['低照度衬屏','线性灯带'],device:[],people:'少量观众',camera:'两点透视全景',quality:['超写实摄影','商业渲染']},
+    vr:{form:'大空间 VR',tone:'科技未来',interaction:['VR 手柄','全身动捕','多人协作'],display:['VR/AR 头显'],screen:[],light:['全暗场','RGB 冷点缀','体积光雾感'],device:['头显佩戴'],people:'人群互动',camera:'鸟瞰全景',quality:['科幻大片','纪录片真实']},
+    dome:{form:'球幕影院',tone:'沉浸戏剧',interaction:[],display:['多通道工程投影融合'],screen:['历史复原 CG','科幻光效'],light:['全暗场'],device:[],people:'背影观众',camera:'低机位仰视',quality:['电影调色','超写实摄影','HDR']},
+    proj:{form:'互动投影空间',tone:'沉浸戏剧',interaction:['全身动捕','多人协作'],display:['多通道工程投影融合','3D Mapping'],screen:['水墨意境','数据粒子流'],light:['全暗场','联动动态光','体积光雾感'],device:[],people:'人群互动',camera:'两点透视全景',quality:['电影调色','超写实摄影']},
+    sim:{form:'模拟器驾驶舱',tone:'科技未来',interaction:['道具交互','机械按键装置'],display:['LED 小间距','曲面屏'],screen:['电影 CG 大片','UI 界面'],light:['低照度衬屏','线性灯带'],device:['6DoF 平台'],people:'少量观众',camera:'过肩镜头',quality:['超写实摄影','商业渲染']},
+    robot:{form:'机械臂展项',tone:'工业 + 数字',interaction:[],display:['LED 小间距'],screen:['UI 界面'],light:['戏剧追光','深沉暗场','线性灯带'],device:['工业机械臂'],people:'背影观众',camera:'低机位仰视',quality:['超写实摄影','电影调色','商业渲染']}
+  };
+
+  document.getElementById('presetBtn').addEventListener('click',()=>{
+    const key=document.getElementById('preset').value;
+    const map=presets[key];
+    if(!map) return;
+    groups.forEach(g=>state[g]=[]);
+    document.querySelectorAll('.opt').forEach(o=>o.classList.remove('on'));
+    document.querySelectorAll('.opts').forEach(grp=>{
+      const g=grp.dataset.group;const want=map[g];
+      if(!want||(Array.isArray(want)&&want.length===0)) return;
+      const wantArr=Array.isArray(want)?want:[want];
+      grp.querySelectorAll('.opt').forEach(o=>{
+        if(wantArr.includes(o.textContent.trim())){
+          o.classList.add('on');state[g].push({cn:o.dataset.cn,en:o.dataset.en});
+        }
+      });
+    });
+    render();
+  });
+
+  render();
+})();
+</script>

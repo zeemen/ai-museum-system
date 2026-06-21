@@ -1,0 +1,80 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db, FileAsset } from "@/lib/db";
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const project = db.getProject(id);
+    if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+
+    const body = await req.json();
+    const { name, size, docTypeLabel, url, type } = body;
+
+    const file: FileAsset = {
+      id: `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      projectId: id,
+      name: name ?? url ?? "unknown",
+      path: "",
+      type: type ?? (url ? "url" : "file"),
+      size: size ?? 0,
+      docTypeLabel: docTypeLabel ?? undefined,
+      url: url ?? undefined,
+      status: "success",
+      createdAt: new Date().toISOString(),
+    };
+
+    db.saveFile(file);
+
+    // Sync project.sourceDocTypes
+    if (docTypeLabel) {
+      const current = new Set(project.sourceDocTypes ?? []);
+      current.add(docTypeLabel);
+      db.saveProject({ ...project, sourceDocTypes: Array.from(current) });
+    }
+
+    return NextResponse.json(file);
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const url = new URL(req.url);
+    const fileId = url.searchParams.get("fileId");
+    if (!fileId) return NextResponse.json({ error: "fileId required" }, { status: 400 });
+
+    const files = db.getProjectFiles(id);
+    const target = files.find((f) => f.id === fileId);
+
+    db.deleteFile(fileId);
+
+    // Remove docTypeLabel from sourceDocTypes if no other file uses it
+    if (target?.docTypeLabel) {
+      const project = db.getProject(id);
+      if (project) {
+        const remaining = db.getProjectFiles(id);
+        const stillUsed = remaining.some((f) => f.docTypeLabel === target.docTypeLabel);
+        if (!stillUsed) {
+          db.saveProject({
+            ...project,
+            sourceDocTypes: (project.sourceDocTypes ?? []).filter(
+              (t) => t !== target.docTypeLabel
+            ),
+          });
+        }
+      }
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

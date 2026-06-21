@@ -1,0 +1,609 @@
+import fs from "fs";
+import path from "path";
+
+export type UserRole = 'admin' | 'user';
+
+export interface User {
+  id: string;
+  username: string;
+  passwordHash: string;
+  role: UserRole;
+  displayName: string;
+  preferredProvider?: string;
+  preferredModel?: string;
+  createdAt: string;
+}
+
+export interface ApiKeyStore {
+  openai?: string;
+  gemini?: string;
+  deepseek?: string;
+  kimi?: string;
+  qwen?: string;
+  // API base URL overrides per provider
+  openai_base?: string;
+  gemini_base?: string;
+  deepseek_base?: string;
+  kimi_base?: string;
+  qwen_base?: string;
+  // Default model name per provider
+  openai_model?: string;
+  gemini_model?: string;
+  deepseek_model?: string;
+  kimi_model?: string;
+  qwen_model?: string;
+}
+
+// Define the root paths
+const DATA_DIR = path.join(process.cwd(), "data");
+const DB_FILE = path.join(DATA_DIR, "db.json");
+
+// Define Data interfaces
+export interface Project {
+  id: string;
+  name: string;
+  type: string; // e.g., 'city' (城市馆), 'culture' (非遗), 'energy' (新能源), 'medical' (生命), 'tea' (茶), 'mars' (火星)
+  theme: string;
+  scale: string; // e.g., 2000 m²
+  style: string; // e.g., 现代科技, 东方意境, etc.
+  areaCount: number;
+  areas: Array<{
+    id: string;
+    title: string;
+    theme: string;
+    content: string;
+  }>;
+  restrictions: string;
+  status: string; // 'parsing' | 'curating' | 'designing' | 'prompting' | 'exporting' | 'completed'
+  createdAt: string;
+  // Extended project profile fields (optional for backward compatibility)
+  client?: string;            // 委托方/甲方单位
+  location?: string;          // 项目地址
+  budget?: string;            // 项目预算（万元）
+  deadline?: string;          // 计划交付时间
+  targetAudience?: string;    // 目标受众群体
+  purpose?: string;           // 建设目的与背景
+  sourceDocTypes?: string[];  // 已备文件类型
+  exhibitionArea?: string;    // 布展区面积（m²）
+  tempArea?: string;          // 临展区面积（m²）
+  functionalArea?: string;    // 功能区面积（m²）
+}
+
+export interface FileAsset {
+  id: string;
+  projectId: string;
+  name: string;
+  path: string;
+  type: string;       // 'file' | 'url'
+  size: number;
+  docTypeLabel?: string;  // e.g. "[业主提供] 建筑图纸"
+  url?: string;           // for URL entries
+  parsedText?: string;
+  tags?: string[];
+  status: 'pending' | 'success' | 'error';
+  createdAt: string;
+}
+
+export interface AgentTask {
+  id: string;
+  projectId: string;
+  stage: string; // 'parsing' | 'curation' | 'space_design' | 'prompt_integration' | 'report_export'
+  status: 'idle' | 'running' | 'done' | 'error';
+  logs: string[];
+  error?: string;
+  duration?: number;
+  updatedAt: string;
+}
+
+export interface AgentOutput {
+  id: string;
+  projectId: string;
+  stage: string; // 'curation' | 'space_design' | 'prompt_integration'
+  type: string; // 'outline' | 'spatial' | 'prompts'
+  content: any; // Schema specific contents
+  isLocked: boolean;
+  updatedAt: string;
+}
+
+export interface ModelConfig {
+  id: string;
+  stage: string; // 'parse' | 'curation' | 'master_design' | 'exhibit_design' | 'wall_design' | 'graphic_design' | 'digital_design' | 'lighting_design' | 'prompt' | 'report'
+  provider: string; // 'openai' | 'gemini' | 'claude' | 'kimi' | 'deepseek' | 'local'
+  model: string;
+  temperature: number;
+  topP: number;
+  maxTokens: number;
+  systemPrompt: string;
+  knowledgeScope: string[];
+  checkRules: string[];
+  retryCount: number;
+  costLimit: number;
+}
+
+export interface OptionMenu {
+  id: string;
+  type: string; // 'museum_type' | 'space_style' | 'multimedia' | 'material' | 'lighting'
+  label: string;
+  description: string;
+  applicableTo?: string[];
+  sortOrder: number;
+}
+
+export interface ReviewFeedback {
+  id: string;
+  projectId: string;
+  stage: string;
+  score: number;
+  issues: string[];
+  comment: string;
+  isApproved: boolean;
+  createdAt: string;
+}
+
+export interface ExportArtifact {
+  id: string;
+  projectId: string;
+  type: string; // 'word' | 'excel' | 'pdf' | 'markdown'
+  template: string;
+  path: string;
+  status: 'pending' | 'success' | 'error';
+  createdAt: string;
+}
+
+export interface OutputVersion {
+  id: string;
+  projectId: string;
+  stage: string;
+  version: number;
+  content: any;
+  modifiedBy: string;
+  comment: string;
+  createdAt: string;
+}
+
+export interface DatabaseSchema {
+  projects: Project[];
+  files: FileAsset[];
+  tasks: AgentTask[];
+  outputs: AgentOutput[];
+  model_configs: ModelConfig[];
+  option_menus: OptionMenu[];
+  review_feedbacks: ReviewFeedback[];
+  export_artifacts: ExportArtifact[];
+  output_versions: OutputVersion[];
+  api_keys: ApiKeyStore;
+  users: User[];
+}
+
+// Initial default menus and configs to populate db
+const DEFAULT_OPTION_MENUS: OptionMenu[] = [
+  { id: "m1", type: "museum_type", label: "城市馆《未来湾区》", description: "面向城市规划与前沿科技展示，探索人与城市未来共生", sortOrder: 1 },
+  { id: "m2", type: "museum_type", label: "非遗馆《火与土之间》", description: "以陶瓷文明为线索，表现传统器物与文明的温度", sortOrder: 2 },
+  { id: "m3", type: "museum_type", label: "新能源馆《光之革命》", description: "探讨能源进化历程与零碳未来的愿景", sortOrder: 3 },
+  { id: "m4", type: "museum_type", label: "医学生命馆《人体宇宙》", description: "微观化细胞、免疫系统探秘与宏观生命共鸣", sortOrder: 4 },
+  { id: "m5", type: "museum_type", label: "茶文化馆《一叶见山河》", description: "将东方茶道融入空间美学与心境哲学", sortOrder: 5 },
+  { id: "m6", type: "museum_type", label: "火星移民馆《第二家园》", description: "航天探索、太空生存与地球反思主题", sortOrder: 6 },
+  
+  { id: "s1", type: "space_style", label: "科技未来 · 数字沉浸", description: "冷色调、发光材质、屏幕消隐、暗场戏剧光", sortOrder: 1 },
+  { id: "s2", type: "space_style", label: "历史厚重 · 古典文博", description: "大地色系、温润原木、重点聚焦式文物用光", sortOrder: 2 },
+  { id: "s3", type: "space_style", label: "现代简约 · 留白画盒", description: "极简纯白、柔和漫反射、中性留白，突出作品本身", sortOrder: 3 },
+  { id: "s4", type: "space_style", label: "清新雅致 · 东方意境", description: "新中式格栅、山水借景、虚实明暗对比、烟雨淡雅", sortOrder: 4 },
+  
+  { id: "t1", type: "multimedia", label: "沉浸式环幕投影", description: "用于大场景渲染，增强空间感", sortOrder: 1 },
+  { id: "t2", type: "multimedia", label: "互动滑轨屏", description: "用于展示时间轴、产品结构等长图文", sortOrder: 2 },
+  { id: "t3", type: "multimedia", label: "数字互动沙盘", description: "物理模型结合声光电投影，展示宏观地理与规划", sortOrder: 3 },
+  { id: "t4", type: "multimedia", label: "CAVE沉浸式空间", description: "五面投影盒体，身临其境的完全立体包围体验", sortOrder: 4 },
+  { id: "t5", type: "multimedia", label: "全息风扇/成像柜", description: "空气中悬浮呈现文物或科技产品的3D结构", sortOrder: 5 }
+];
+
+const DEFAULT_MODEL_CONFIGS: ModelConfig[] = [
+  {
+    id: "cfg_parse",
+    stage: "parse",
+    provider: "local",
+    model: "Mock-Analyzer-v1.0",
+    temperature: 0.1,
+    topP: 0.9,
+    maxTokens: 2000,
+    systemPrompt: "解析招标文件与项目需求，提取项目类型、面积、空间条件及设计约束。",
+    knowledgeScope: ["rules"],
+    checkRules: ["no_empty_params"],
+    retryCount: 2,
+    costLimit: 1.0
+  },
+  {
+    id: "cfg_curation",
+    stage: "curation",
+    provider: "local",
+    model: "Mock-Curator-v1.0",
+    temperature: 0.7,
+    topP: 0.95,
+    maxTokens: 4000,
+    systemPrompt: "负责根据项目参数进行创意推导，生成策展大纲、展示内容大纲、布展大纲和Prompt Part 1。",
+    knowledgeScope: ["methodology", "templates"],
+    checkRules: ["4_level_heirarchy"],
+    retryCount: 2,
+    costLimit: 5.0
+  },
+  {
+    id: "cfg_master_design",
+    stage: "master_design",
+    provider: "local",
+    model: "Mock-SpatialMaster-v1.0",
+    temperature: 0.4,
+    topP: 0.9,
+    maxTokens: 3000,
+    systemPrompt: "空间总体设计：定义空间定位、艺术调性、参观流线结构，生成Part 2建筑空间描述。",
+    knowledgeScope: ["spatial-master-manual"],
+    checkRules: ["dimensions_provided"],
+    retryCount: 2,
+    costLimit: 2.0
+  },
+  {
+    id: "cfg_exhibit_design",
+    stage: "exhibit_design",
+    provider: "local",
+    model: "Mock-ExhibitDesigner-v1.0",
+    temperature: 0.6,
+    topP: 0.9,
+    maxTokens: 3000,
+    systemPrompt: "展品展项设计：设计互动装置、实体装置、展柜和展品陈列，生成Part 3描述。",
+    knowledgeScope: ["exhibit-mount-manual"],
+    checkRules: ["exhibit_list_complete"],
+    retryCount: 2,
+    costLimit: 2.0
+  },
+  {
+    id: "cfg_wall_design",
+    stage: "wall_design",
+    provider: "local",
+    model: "Mock-WallDesigner-v1.0",
+    temperature: 0.4,
+    topP: 0.9,
+    maxTokens: 3000,
+    systemPrompt: "展立面设计：确定展墙造型、材质、分割手法，生成Part 4描述。",
+    knowledgeScope: ["exhibition-manual"],
+    checkRules: ["materials_specified"],
+    retryCount: 2,
+    costLimit: 2.0
+  },
+  {
+    id: "cfg_digital_design",
+    stage: "digital_design",
+    provider: "local",
+    model: "Mock-DigitalDesigner-v1.0",
+    temperature: 0.5,
+    topP: 0.9,
+    maxTokens: 3000,
+    systemPrompt: "多媒体互动：设计数字化展项、声光电联动、软硬件方案，生成Part 6描述。",
+    knowledgeScope: ["digital-exhibit-manual"],
+    checkRules: ["tech_specs_valid"],
+    retryCount: 2,
+    costLimit: 2.0
+  },
+  {
+    id: "cfg_lighting_design",
+    stage: "lighting_design",
+    provider: "local",
+    model: "Mock-LightingDesigner-v1.0",
+    temperature: 0.3,
+    topP: 0.9,
+    maxTokens: 3000,
+    systemPrompt: "灯光照明：设计基础照明、洗墙照明、展品重点照明、色温，生成Part 7描述。",
+    knowledgeScope: ["lighting-design-manual"],
+    checkRules: ["lux_levels_defined"],
+    retryCount: 2,
+    costLimit: 2.0
+  }
+];
+
+const INITIAL_DB: DatabaseSchema = {
+  projects: [],
+  files: [],
+  tasks: [],
+  outputs: [],
+  model_configs: DEFAULT_MODEL_CONFIGS,
+  option_menus: DEFAULT_OPTION_MENUS,
+  review_feedbacks: [],
+  export_artifacts: [],
+  output_versions: [],
+  api_keys: {},
+  users: [],
+};
+
+// Initialize database
+export function initDb() {
+  if (!fs.existsSync(DATA_DIR)) {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+  }
+
+  if (!fs.existsSync(DB_FILE)) {
+    fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_DB, null, 2), "utf-8");
+  } else {
+    // Check if some fields are missing (schema upgrade)
+    try {
+      const current = JSON.parse(fs.readFileSync(DB_FILE, "utf-8"));
+      let updated = false;
+      
+      for (const key of Object.keys(INITIAL_DB)) {
+        if (!(key in current)) {
+          current[key] = (INITIAL_DB as any)[key];
+          updated = true;
+        }
+      }
+      
+      if (updated) {
+        fs.writeFileSync(DB_FILE, JSON.stringify(current, null, 2), "utf-8");
+      }
+    } catch (e) {
+      // Re-create if corrupt
+      fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_DB, null, 2), "utf-8");
+    }
+  }
+}
+
+// Low-level helper to read database
+export function readDb(): DatabaseSchema {
+  initDb();
+  try {
+    const content = fs.readFileSync(DB_FILE, "utf-8");
+    return JSON.parse(content);
+  } catch (e) {
+    return INITIAL_DB;
+  }
+}
+
+// Low-level helper to write database
+export function writeDb(db: DatabaseSchema) {
+  initDb();
+  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf-8");
+}
+
+// High-level DAO methods
+export const db = {
+  // Projects
+  getProjects(): Project[] {
+    return readDb().projects;
+  },
+  
+  getProject(id: string): Project | undefined {
+    return readDb().projects.find(p => p.id === id);
+  },
+  
+  saveProject(project: Project): Project {
+    const currentDb = readDb();
+    const index = currentDb.projects.findIndex(p => p.id === project.id);
+    if (index >= 0) {
+      currentDb.projects[index] = project;
+    } else {
+      currentDb.projects.push(project);
+    }
+    writeDb(currentDb);
+    return project;
+  },
+  
+  deleteProject(id: string): boolean {
+    const currentDb = readDb();
+    const len = currentDb.projects.length;
+    currentDb.projects = currentDb.projects.filter(p => p.id !== id);
+    // Delete files, tasks, outputs associated
+    currentDb.files = currentDb.files.filter(f => f.projectId !== id);
+    currentDb.tasks = currentDb.tasks.filter(t => t.projectId !== id);
+    currentDb.outputs = currentDb.outputs.filter(o => o.projectId !== id);
+    currentDb.output_versions = currentDb.output_versions.filter(v => v.projectId !== id);
+    currentDb.review_feedbacks = currentDb.review_feedbacks.filter(f => f.projectId !== id);
+    currentDb.export_artifacts = currentDb.export_artifacts.filter(a => a.projectId !== id);
+    writeDb(currentDb);
+    return currentDb.projects.length < len;
+  },
+
+  // Files
+  getProjectFiles(projectId: string): FileAsset[] {
+    return readDb().files.filter(f => f.projectId === projectId);
+  },
+
+  saveFile(file: FileAsset): FileAsset {
+    const currentDb = readDb();
+    const index = currentDb.files.findIndex(f => f.id === file.id);
+    if (index >= 0) {
+      currentDb.files[index] = file;
+    } else {
+      currentDb.files.push(file);
+    }
+    writeDb(currentDb);
+    return file;
+  },
+
+  deleteFile(id: string): boolean {
+    const currentDb = readDb();
+    const len = currentDb.files.length;
+    currentDb.files = currentDb.files.filter(f => f.id !== id);
+    writeDb(currentDb);
+    return currentDb.files.length < len;
+  },
+
+  // Tasks
+  getProjectTasks(projectId: string): AgentTask[] {
+    return readDb().tasks.filter(t => t.projectId === projectId);
+  },
+
+  getTask(projectId: string, stage: string): AgentTask | undefined {
+    return readDb().tasks.find(t => t.projectId === projectId && t.stage === stage);
+  },
+
+  saveTask(task: AgentTask): AgentTask {
+    const currentDb = readDb();
+    const index = currentDb.tasks.findIndex(t => t.projectId === task.projectId && t.stage === task.stage);
+    if (index >= 0) {
+      currentDb.tasks[index] = task;
+    } else {
+      currentDb.tasks.push(task);
+    }
+    writeDb(currentDb);
+    return task;
+  },
+
+  // Outputs
+  getProjectOutputs(projectId: string): AgentOutput[] {
+    return readDb().outputs.filter(o => o.projectId === projectId);
+  },
+
+  getOutput(projectId: string, stage: string): AgentOutput | undefined {
+    return readDb().outputs.find(o => o.projectId === projectId && o.stage === stage);
+  },
+
+  saveOutput(output: AgentOutput): AgentOutput {
+    const currentDb = readDb();
+    const index = currentDb.outputs.findIndex(o => o.projectId === output.projectId && o.stage === output.stage);
+    
+    // Save version history before updating
+    if (index >= 0) {
+      const previousOutput = currentDb.outputs[index];
+      // Simple check to make sure content actually changed
+      if (JSON.stringify(previousOutput.content) !== JSON.stringify(output.content)) {
+        const versions = currentDb.output_versions.filter(v => v.projectId === output.projectId && v.stage === output.stage);
+        const nextVerNum = versions.length + 1;
+        currentDb.output_versions.push({
+          id: `v_${output.projectId}_${output.stage}_${nextVerNum}`,
+          projectId: output.projectId,
+          stage: output.stage,
+          version: nextVerNum,
+          content: previousOutput.content,
+          modifiedBy: "System/User",
+          comment: nextVerNum === 1 ? "Initial model output" : `Revision version ${nextVerNum}`,
+          createdAt: new Date().toISOString()
+        });
+      }
+      currentDb.outputs[index] = output;
+    } else {
+      currentDb.outputs.push(output);
+    }
+    writeDb(currentDb);
+    return output;
+  },
+
+  // Configs
+  getModelConfigs(): ModelConfig[] {
+    return readDb().model_configs;
+  },
+
+  saveModelConfig(config: ModelConfig): ModelConfig {
+    const currentDb = readDb();
+    const index = currentDb.model_configs.findIndex(c => c.stage === config.stage);
+    if (index >= 0) {
+      currentDb.model_configs[index] = config;
+    } else {
+      currentDb.model_configs.push(config);
+    }
+    writeDb(currentDb);
+    return config;
+  },
+
+  // Option Menus
+  getOptionMenus(): OptionMenu[] {
+    return readDb().option_menus;
+  },
+
+  saveOptionMenu(menu: OptionMenu): OptionMenu {
+    const currentDb = readDb();
+    const index = currentDb.option_menus.findIndex(m => m.id === menu.id);
+    if (index >= 0) {
+      currentDb.option_menus[index] = menu;
+    } else {
+      currentDb.option_menus.push(menu);
+    }
+    writeDb(currentDb);
+    return menu;
+  },
+
+  deleteOptionMenu(id: string): boolean {
+    const currentDb = readDb();
+    const len = currentDb.option_menus.length;
+    currentDb.option_menus = currentDb.option_menus.filter(m => m.id !== id);
+    writeDb(currentDb);
+    return currentDb.option_menus.length < len;
+  },
+
+  // Versions
+  getOutputVersions(projectId: string, stage: string): OutputVersion[] {
+    return readDb().output_versions.filter(v => v.projectId === projectId && v.stage === stage);
+  },
+
+  // Feedbacks
+  getFeedbacks(projectId: string): ReviewFeedback[] {
+    return readDb().review_feedbacks.filter(f => f.projectId === projectId);
+  },
+
+  saveFeedback(feedback: ReviewFeedback): ReviewFeedback {
+    const currentDb = readDb();
+    currentDb.review_feedbacks.push(feedback);
+    writeDb(currentDb);
+    return feedback;
+  },
+
+  // Export artifacts
+  getExportArtifacts(projectId: string): ExportArtifact[] {
+    return readDb().export_artifacts.filter(a => a.projectId === projectId);
+  },
+
+  saveExportArtifact(artifact: ExportArtifact): ExportArtifact {
+    const currentDb = readDb();
+    const index = currentDb.export_artifacts.findIndex(a => a.id === artifact.id);
+    if (index >= 0) {
+      currentDb.export_artifacts[index] = artifact;
+    } else {
+      currentDb.export_artifacts.push(artifact);
+    }
+    writeDb(currentDb);
+    return artifact;
+  },
+
+  // API Keys
+  getApiKeys() {
+    return readDb().api_keys;
+  },
+
+  saveApiKeys(keys: Partial<ApiKeyStore>) {
+    const currentDb = readDb();
+    currentDb.api_keys = { ...currentDb.api_keys, ...keys };
+    writeDb(currentDb);
+    return currentDb.api_keys;
+  },
+
+  // Users
+  getUsers(): User[] {
+    const data = readDb();
+    return data.users ?? [];
+  },
+
+  getUser(id: string): User | undefined {
+    return this.getUsers().find((u) => u.id === id);
+  },
+
+  getUserByUsername(username: string): User | undefined {
+    return this.getUsers().find((u) => u.username === username);
+  },
+
+  saveUser(user: User): User {
+    const currentDb = readDb();
+    if (!currentDb.users) currentDb.users = [];
+    const index = currentDb.users.findIndex((u) => u.id === user.id);
+    if (index >= 0) {
+      currentDb.users[index] = user;
+    } else {
+      currentDb.users.push(user);
+    }
+    writeDb(currentDb);
+    return user;
+  },
+
+  deleteUser(id: string): boolean {
+    const currentDb = readDb();
+    if (!currentDb.users) return false;
+    const index = currentDb.users.findIndex((u) => u.id === id);
+    if (index < 0) return false;
+    currentDb.users.splice(index, 1);
+    writeDb(currentDb);
+    return true;
+  },
+};

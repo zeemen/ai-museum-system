@@ -1,0 +1,79 @@
+import { NextRequest, NextResponse } from "next/server";
+import { db } from "@/lib/db";
+
+export async function GET(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const project = db.getProject(id);
+    if (!project) {
+      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+
+    // Bundle files, tasks, outputs, and feedbacks
+    const files = db.getProjectFiles(id);
+    const tasks = db.getProjectTasks(id);
+    const outputs = db.getProjectOutputs(id);
+    const feedbacks = db.getFeedbacks(id);
+    const exports = db.getExportArtifacts(id);
+
+    return NextResponse.json({
+      project,
+      files,
+      tasks,
+      outputs,
+      feedbacks,
+      exports
+    });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const project = db.getProject(id);
+    if (!project) {
+      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+    const body = await req.json();
+    const EDITABLE_FIELDS = [
+      "name", "type", "theme", "scale", "style", "restrictions",
+      "client", "location", "budget", "deadline", "targetAudience", "purpose",
+      "sourceDocTypes", "exhibitionArea", "tempArea", "functionalArea",
+    ] as const;
+    const updates: Partial<typeof project> = {};
+    for (const field of EDITABLE_FIELDS) {
+      if (field in body) {
+        (updates as any)[field] = body[field];
+      }
+    }
+    const updated = { ...project, ...updates };
+    db.saveProject(updated);
+    return NextResponse.json(updated);
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const success = db.deleteProject(id);
+    if (!success) {
+      return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    }
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
+}

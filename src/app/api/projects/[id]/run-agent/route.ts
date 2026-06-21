@@ -1,0 +1,87 @@
+import { NextRequest } from "next/server";
+import { runAgentStage, CurationParams, ModelOverride, AgentStreamCallback } from "@/lib/agentRunner";
+import { db } from "@/lib/db";
+import { getSession } from "@/lib/session";
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const { id } = await params;
+  const body = await req.json();
+  const { stage, hallTypes, styleDesc, areaCount, unitCounts, subPartitionCounts, autoStructure, existingOutline, reviseWeight, provider, modelName, apiKey, apiBase } = body;
+
+  if (!stage) {
+    return new Response(JSON.stringify({ error: "Stage is required." }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  const curationParams: CurationParams | undefined =
+    stage === "curation" && hallTypes && hallTypes.length > 0
+      ? { hallTypes, areaCount: areaCount ?? 3, unitCounts: unitCounts ?? [], subPartitionCounts: subPartitionCounts ?? [], styleDesc: styleDesc ?? undefined, autoStructure: !!autoStructure, existingOutline: existingOutline ?? undefined, reviseWeight: typeof reviseWeight === "number" ? reviseWeight : undefined }
+      : undefined;
+
+  const spaceStyleDesc: string | undefined =
+    stage === "space_design" ? (styleDesc ?? undefined) : undefined;
+
+  const session = await getSession();
+  const isAdmin = session.role === "admin";
+  const dbKeys = db.getApiKeys() as Record<string, string>;
+
+  // Resolve provider/model: request body takes priority; fall back to user's saved preference
+  let effectiveProvider = provider;
+  let effectiveModel = modelName;
+  if (!effectiveProvider && session.userId) {
+    const user = db.getUser(session.userId);
+    if (user?.preferredProvider) {
+      effectiveProvider = user.preferredProvider;
+      effectiveModel = user.preferredModel ?? "";
+    }
+  }
+
+  // Admin can supply their own apiKey; users always use admin-configured DB key
+  let modelOverride: ModelOverride | undefined;
+  if (effectiveProvider && effectiveModel) {
+    const resolvedApiKey = (isAdmin && apiKey) ? apiKey : dbKeys[effectiveProvider];
+    if (resolvedApiKey) {
+      modelOverride = {
+        provider: effectiveProvider,
+        modelName: effectiveModel,
+        apiKey: resolvedApiKey,
+        apiBase: (isAdmin && apiBase) ? apiBase : (dbKeys[`${effectiveProvider}_base`] ?? undefined),
+      };
+    }
+  }
+
+  const encoder = new TextEncoder();
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (event: object) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
+      };
+
+      const onStream: AgentStreamCallback = ({ type, text }) => send({ type, text });
+
+      try {
+        const output = await runAgentStage(id, stage, curationParams, spaceStyleDesc, modelOverride, onStream);
+        const task = db.getTask(id, stage);
+        send({ type: "done", output, taskLogs: task?.logs ?? [] });
+      } catch (err: any) {
+        send({ type: "error", msg: err.message });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+    },
+  });
+}

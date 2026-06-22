@@ -240,7 +240,7 @@ export default function WallDesignPanel({
           : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
         }
         <Layers className="h-4 w-4 text-amber-400 flex-shrink-0" />
-        <span className="text-sm font-bold text-white flex-1">各组展立面配置</span>
+        <span className="text-sm font-bold text-white flex-1">组级（子分区）展立面设计</span>
         <span className="text-[13px] text-gray-400 mr-2">
           {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "为每个组选择展墙形式"}
         </span>

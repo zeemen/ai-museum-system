@@ -249,7 +249,7 @@ export default function LightingDesignPanel({
           : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
         }
         <Lightbulb className="h-4 w-4 text-yellow-400 flex-shrink-0" />
-        <span className="text-sm font-bold text-white flex-1">各组灯光照明配置</span>
+        <span className="text-sm font-bold text-white flex-1">组级（子分区）灯光照明设计</span>
         <span className="text-[13px] text-gray-400 mr-2">
           {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "上传灯光资料 / AI 智能匹配 / 手动选择"}
         </span>

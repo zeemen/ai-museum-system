@@ -11,7 +11,7 @@ import {
 import CurationConfigPanel, { CurationConfig } from "@/components/CurationConfigPanel";
 import ProjectInfoPanel from "@/components/ProjectInfoPanel";
 import ProjectFilesPanel, { UploadedFile } from "@/components/ProjectFilesPanel";
-import RunParamsPanel, { RunParams } from "@/components/RunParamsPanel";
+import RunParamsPanel, { RunModels, runModelsHaveKey } from "@/components/RunParamsPanel";
 import CurationOutlineEditor, { CurationOutlineData } from "@/components/CurationOutlineEditor";
 import SpaceDesignPanel from "@/components/SpaceDesignPanel";
 import SpaceEnvironmentPanel from "@/components/SpaceEnvironmentPanel";
@@ -102,6 +102,13 @@ type VersionEntry = AgentOutput & {
   createdAt?: string;
 };
 
+/** Attach the per-user 文字/视觉 model selections to a request body (only those with a key). */
+function attachUserModels(body: Record<string, unknown>, rm: RunModels | null): void {
+  if (!rm) return;
+  if (rm.text.apiKey) body.textModel = rm.text;
+  if (rm.visual.apiKey) body.visualModel = rm.visual;
+}
+
 export default function ProjectDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
 
@@ -158,7 +165,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const [uploading, setUploading] = useState(false);
 
   // Run params (model override from panel)
-  const [runParams, setRunParams] = useState<RunParams | null>(null);
+  const [runParams, setRunParams] = useState<RunModels | null>(null);
   const [savingCuration, setSavingCuration] = useState(false);
   const [, setLastRunStage] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState<string>("");
@@ -400,12 +407,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           body.reviseWeight = config.reviseWeight ?? 30;
         }
       }
-      if (runParams?.apiKey) {
-        body.provider = runParams.provider;
-        body.modelName = runParams.modelName;
-        body.apiKey = runParams.apiKey;
-        body.apiBase = runParams.apiBase;
-      }
+      attachUserModels(body, runParams);
 
       const res = await fetch(`/api/projects/${id}/run-agent`, {
         method: "POST",
@@ -462,7 +464,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     }
   };
 
-  const runDisciplineSSE = async (disciplineId: DisciplineId, override?: RunParams) => {
+  const runDisciplineSSE = async (disciplineId: DisciplineId, override?: RunModels) => {
     setRunningDiscipline(disciplineId);
     setStreamingText("");
     setLastRunStage(disciplineId === "master_design" ? "space_environment" : "display_design");
@@ -478,12 +480,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       if (wallDesignConfig) body.wallConfig = wallDesignConfig;
       if (lightingDesignConfig) body.lightingConfig = lightingDesignConfig;
       if (multimediaDesignConfig) body.multimediaConfig = multimediaDesignConfig;
-      if (override?.apiKey) {
-        body.provider  = override.provider;
-        body.modelName = override.modelName;
-        body.apiKey    = override.apiKey;
-        body.apiBase   = override.apiBase;
-      }
+      attachUserModels(body, override ?? null);
       const res = await fetch(`/api/projects/${id}/run-space-subagent`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -523,11 +520,11 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     }
   };
 
-  const handleRunDiscipline = (disciplineId: DisciplineId, override?: RunParams) => {
+  const handleRunDiscipline = (disciplineId: DisciplineId, override?: RunModels) => {
     runDisciplineSSE(disciplineId, override);
   };
 
-  const handleRunAllDisciplines = async (override?: RunParams) => {
+  const handleRunAllDisciplines = async (override?: RunModels) => {
     for (const d of DISPLAY_DISCIPLINES) {
       await runDisciplineSSE(d.id, override);
     }
@@ -541,12 +538,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     setLogs(prev => [...prev, `[${key}] Prompt 合成启动...`]);
     try {
       const body: Record<string, unknown> = { areaId, unitId, spId, cameraAngle, resolution, aspectRatio };
-      if (runParams?.apiKey) {
-        body.provider = runParams.provider;
-        body.modelName = runParams.modelName;
-        body.apiKey = runParams.apiKey;
-        body.apiBase = runParams.apiBase;
-      }
+      attachUserModels(body, runParams);
       const res = await fetch(`/api/projects/${id}/run-prompt-sp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -752,12 +744,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     setLogs(prev => [...prev, `[序厅] AI 智能建议启动...`]);
     try {
       const body: Record<string, unknown> = {};
-      if (runParams?.apiKey) {
-        body.provider = runParams.provider;
-        body.modelName = runParams.modelName;
-        body.apiKey = runParams.apiKey;
-        body.apiBase = runParams.apiBase;
-      }
+      attachUserModels(body, runParams);
       const res = await fetch(`/api/projects/${id}/advise-preface`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -806,12 +793,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     setLogs(prev => [...prev, `[序厅] AI 出图描述优化启动...`]);
     try {
       const body: Record<string, unknown> = { config: prefaceDesignConfig };
-      if (runParams?.apiKey) {
-        body.provider = runParams.provider;
-        body.modelName = runParams.modelName;
-        body.apiKey = runParams.apiKey;
-        body.apiBase = runParams.apiBase;
-      }
+      attachUserModels(body, runParams);
       const res = await fetch(`/api/projects/${id}/run-preface`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -862,12 +844,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     setLogs(prev => [...prev, `[标题板] AI 优化启动 (${view})...`]);
     try {
       const body: Record<string, unknown> = { boardKey, view };
-      if (runParams?.apiKey) {
-        body.provider = runParams.provider;
-        body.modelName = runParams.modelName;
-        body.apiKey = runParams.apiKey;
-        body.apiBase = runParams.apiBase;
-      }
+      attachUserModels(body, runParams);
       const res = await fetch(`/api/projects/${id}/run-title-board`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -915,12 +892,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     setLogs(prev => [...prev, `[标题板] AI 智能建议启动...`]);
     try {
       const body: Record<string, unknown> = {};
-      if (runParams?.apiKey) {
-        body.provider = runParams.provider;
-        body.modelName = runParams.modelName;
-        body.apiKey = runParams.apiKey;
-        body.apiBase = runParams.apiBase;
-      }
+      attachUserModels(body, runParams);
       const res = await fetch(`/api/projects/${id}/advise-title-board`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1028,21 +1000,15 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     materials: unknown[],
     applyConfig: (config: T) => void
   ) => {
-    if (!runParams?.apiKey) {
+    if (!runModelsHaveKey(runParams)) {
       setLogs(p => [...p, `[${disciplineId}·AI匹配] 未配置模型 API Key，无法匹配`]);
       return;
     }
     setMatchingDiscipline(disciplineId);
     setLogs(p => [...p, `[${disciplineId}·AI匹配] 启动...`]);
     try {
-      const body: Record<string, unknown> = {
-        disciplineId,
-        provider: runParams.provider,
-        modelName: runParams.modelName,
-        apiKey: runParams.apiKey,
-        apiBase: runParams.apiBase,
-        materials,
-      };
+      const body: Record<string, unknown> = { disciplineId, materials };
+      attachUserModels(body, runParams);
       if (areaConfig) body.areaConfig = areaConfig;
       if (spaceCondition) body.spaceCondition = spaceCondition;
       if (archCondition) body.archCondition = archCondition;
@@ -1389,7 +1355,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                       </span>
                     </div>
 
-                    {!runParams?.apiKey && (
+                    {!runModelsHaveKey(runParams) && (
                       <div className="flex items-start gap-2.5 mx-5 mt-4 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/25 text-sm text-amber-300">
                         <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
                         <span>左侧&quot;运行参数设置&quot;未填写 API Key，将使用<strong>本地预设模板</strong>（Mock 模式）。如需 AI 真实生成，请先配置供应商和 Key。</span>
@@ -1555,7 +1521,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   onAdvise={runPrefaceAdviseSSE}
                   advising={prefaceAdvising}
                   adviseRationale={prefaceAdviseRationale}
-                  canOptimize={!!runParams?.apiKey}
+                  canOptimize={runModelsHaveKey(runParams)}
                   optimizing={prefaceOptimizing}
                   optimizeStreaming={prefaceOptimizeStreaming}
                   optimizeResult={prefaceOptimizeResult}
@@ -1573,7 +1539,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   saving={savingTitleDesign}
                   onChange={setTitleDesignConfig}
                   onSave={handleSaveTitleDesign}
-                  canOptimize={!!runParams?.apiKey}
+                  canOptimize={runModelsHaveKey(runParams)}
                   optimizingKey={titleOptimizingKey}
                   optimizeStreaming={titleOptimizeStreaming}
                   optimizeResult={titleOptimizeResult}
@@ -1644,7 +1610,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                 ceilingConfig={ceilingDesignConfig}
                 lightingConfig={lightingDesignConfig}
                 multimediaConfig={multimediaDesignConfig}
-                canSynth={!!runParams?.apiKey}
+                canSynth={runModelsHaveKey(runParams)}
                 synthOut={synthOut}
                 synthRunningKey={synthRunningKey}
                 synthStreaming={synthStreaming}

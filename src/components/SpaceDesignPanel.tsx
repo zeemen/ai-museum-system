@@ -6,7 +6,7 @@ import {
   CheckCircle2, AlertCircle, Eye, EyeOff, Settings2, Play
 } from "lucide-react";
 import { DISPLAY_DISCIPLINES, DisciplineId } from "@/lib/spaceDisciplines";
-import { RunParams } from "@/components/RunParamsPanel";
+import { RunModels, RunModelConfig, runModelsHaveKey } from "@/components/RunParamsPanel";
 import ExhibitItemPanel from "@/components/ExhibitItemPanel";
 import WallDesignPanel from "@/components/WallDesignPanel";
 import LightingDesignPanel from "@/components/LightingDesignPanel";
@@ -38,7 +38,7 @@ interface SpaceDesignPanelProps {
   projectId: string;
   curationData: CurationData | null;          // full CurationOutlineData
   spaceOut: Record<string, unknown> | null;   // { master_design: {area-1: {...}}, ... }
-  defaultRunParams: RunParams | null;
+  defaultRunParams: RunModels | null;
   runningDiscipline: string | null;
   streamingText: string;
   exhibitItemConfig: ExhibitItemConfig | null;
@@ -68,8 +68,8 @@ interface SpaceDesignPanelProps {
   onCeilingDesignChange: (config: CeilingDesignConfig) => void;
   onCeilingDesignSave: (config: CeilingDesignConfig) => Promise<void>;
   onCeilingDesignAutoMatch?: () => void | Promise<void>;
-  onRunDiscipline: (disciplineId: DisciplineId, override?: RunParams) => void;
-  onRunAll: (override?: RunParams) => void;
+  onRunDiscipline: (disciplineId: DisciplineId, override?: RunModels) => void;
+  onRunAll: (override?: RunModels) => void;
 }
 
 const DISCIPLINE_COLORS: Record<string, string> = {
@@ -235,10 +235,12 @@ export default function SpaceDesignPanel({
   const discipline = DISPLAY_DISCIPLINES.find(d => d.id === activeDiscipline)!;
   const colorCls   = DISCIPLINE_COLORS[discipline.color];
 
-  const getOverrideForDiscipline = (id: string): RunParams | undefined => {
+  const getOverrideForDiscipline = (id: string): RunModels | undefined => {
     const ov = overrides[id];
     if (ov?.enabled && ov.apiKey) {
-      return { provider: ov.provider, modelName: ov.modelName, apiKey: ov.apiKey, apiBase: ov.apiBase };
+      // A per-discipline override is a single model; apply it to both 文字 and 视觉.
+      const cfg: RunModelConfig = { provider: ov.provider, modelName: ov.modelName, apiKey: ov.apiKey, apiBase: ov.apiBase };
+      return { text: cfg, visual: cfg };
     }
     return defaultRunParams ?? undefined;
   };
@@ -295,7 +297,7 @@ export default function SpaceDesignPanel({
               saving={savingExhibitItemConfig}
               onAutoMatch={onExhibitItemAutoMatch}
               matching={matchingDiscipline === "exhibit_design"}
-              canAutoMatch={!!defaultRunParams?.apiKey}
+              canAutoMatch={runModelsHaveKey(defaultRunParams)}
             />
           )}
 
@@ -309,7 +311,7 @@ export default function SpaceDesignPanel({
               saving={savingWallDesignConfig}
               onAutoMatch={onWallDesignAutoMatch}
               matching={matchingDiscipline === "wall_design"}
-              canAutoMatch={!!defaultRunParams?.apiKey}
+              canAutoMatch={runModelsHaveKey(defaultRunParams)}
             />
           )}
 
@@ -324,7 +326,7 @@ export default function SpaceDesignPanel({
               saving={savingLightingDesignConfig}
               onAutoMatch={onLightingDesignAutoMatch}
               matching={matchingDiscipline === "lighting_design"}
-              canAutoMatch={!!defaultRunParams?.apiKey}
+              canAutoMatch={runModelsHaveKey(defaultRunParams)}
             />
           )}
 
@@ -338,7 +340,7 @@ export default function SpaceDesignPanel({
               saving={savingMultimediaDesignConfig}
               onAutoMatch={onMultimediaDesignAutoMatch}
               matching={matchingDiscipline === "digital_design"}
-              canAutoMatch={!!defaultRunParams?.apiKey}
+              canAutoMatch={runModelsHaveKey(defaultRunParams)}
             />
           )}
 
@@ -353,7 +355,7 @@ export default function SpaceDesignPanel({
               saving={savingCeilingDesignConfig}
               onAutoMatch={onCeilingDesignAutoMatch}
               matching={matchingDiscipline === "ceiling_design"}
-              canAutoMatch={!!defaultRunParams?.apiKey}
+              canAutoMatch={runModelsHaveKey(defaultRunParams)}
             />
           )}
 

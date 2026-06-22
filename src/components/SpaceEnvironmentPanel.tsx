@@ -11,7 +11,7 @@ import ArchDrawingPanel from "@/components/ArchDrawingPanel";
 import MasterDesignEditPanel from "@/components/MasterDesignEditPanel";
 import type { UploadedFile } from "@/components/ProjectFilesPanel";
 import { MASTER_DISCIPLINE, DisciplineId } from "@/lib/spaceDisciplines";
-import { RunParams } from "@/components/RunParamsPanel";
+import { RunModels, RunModelConfig } from "@/components/RunParamsPanel";
 import type { AreaSizeConfig } from "@/lib/areaSizeTypes";
 import type { ArchConditionConfig } from "@/lib/archConditionOptions";
 import type { SpaceConditionConfig } from "@/lib/spaceConditionOptions";
@@ -51,10 +51,10 @@ interface SpaceEnvironmentPanelProps {
   onSpaceConditionSave: (config: SpaceConditionConfig) => Promise<void>;
   // 空间总体设计 子 Agent（原「主案设计」，id 仍为 master_design）
   spaceOut: Record<string, unknown>;
-  defaultRunParams: RunParams | null;
+  defaultRunParams: RunModels | null;
   runningDiscipline: string | null;
   streamingText: string;
-  onRunDiscipline: (disciplineId: DisciplineId, override?: RunParams) => void;
+  onRunDiscipline: (disciplineId: DisciplineId, override?: RunModels) => void;
   onSaveDisciplineOutput: (disciplineId: DisciplineId, areas: Record<string, SpaceAreaOutput>) => Promise<void>;
   savingDisciplineOutput?: boolean;
 }
@@ -98,9 +98,11 @@ export default function SpaceEnvironmentPanel({
   const updateOverride = (field: keyof MasterOverride, value: string | boolean) =>
     setOverride(prev => ({ ...prev, [field]: value }));
 
-  const runOverride = (): RunParams | undefined => {
+  const runOverride = (): RunModels | undefined => {
     if (override.enabled && override.apiKey) {
-      return { provider: override.provider, modelName: override.modelName, apiKey: override.apiKey, apiBase: override.apiBase };
+      // A per-sub-agent override is a single model; apply it to both 文字 and 视觉.
+      const cfg: RunModelConfig = { provider: override.provider, modelName: override.modelName, apiKey: override.apiKey, apiBase: override.apiBase };
+      return { text: cfg, visual: cfg };
     }
     return defaultRunParams ?? undefined;
   };

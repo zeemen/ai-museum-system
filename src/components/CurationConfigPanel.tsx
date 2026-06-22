@@ -14,16 +14,12 @@ import {
   FileText,
   X,
 } from "lucide-react";
-import { STYLE_CATEGORIES } from "@/lib/exhibitionStyleData";
-
-// 单一数据源：直接复用「03 展示风格」的展区类型(大类)/主题分类(子类型)，
-// 与展示风格阶段共用同一套分类，避免两处分类交叉重复。
-const EXHIBITION_TYPES_DB: Record<string, { desc: string; options: string[] }> = Object.fromEntries(
-  STYLE_CATEGORIES.map((c) => [c.cn, { desc: c.en, options: c.subtypes.map((s) => s.cn) }])
-);
+import { VENUES, themeOptionsFor, venueOfSubtype } from "@/lib/venueTypes";
 
 export interface CurationConfig {
-  selectedTypes: string[];
+  selectedVenues: string[];    // 大类（多选）
+  selectedSubtypes: string[];  // 子分类（多选，跨大类）
+  selectedThemes: string[];    // 主题（多选，随子分类联动）
   areaCount: number;
   unitCounts: number[];
   subPartitionCounts: number[][];
@@ -60,7 +56,9 @@ export default function CurationConfigPanel({
   onSaveConfig,
   savingConfig = false,
 }: CurationConfigPanelProps) {
-  const [selectedTypes, setSelectedTypes] = useState<string[]>(() => initialConfig?.selectedTypes ?? []);
+  const [selectedVenues, setSelectedVenues] = useState<string[]>(() => initialConfig?.selectedVenues ?? []);
+  const [selectedSubtypes, setSelectedSubtypes] = useState<string[]>(() => initialConfig?.selectedSubtypes ?? []);
+  const [selectedThemes, setSelectedThemes] = useState<string[]>(() => initialConfig?.selectedThemes ?? []);
   const [autoStructure, setAutoStructure] = useState(() => initialConfig?.autoStructure ?? false);
   const [useExisting, setUseExisting] = useState(() => initialConfig?.useExisting ?? false);
   const [existingOutline, setExistingOutline] = useState(() => initialConfig?.existingOutline ?? "");
@@ -76,16 +74,11 @@ export default function CurationConfigPanel({
     Array(initialConfig?.areaCount ?? defaultAreaCount).fill(null).map(() => [2, 2])
   );
   const [expandedTypes, setExpandedTypes] = useState<Record<string, boolean>>(() => {
-    if (initialConfig?.selectedTypes?.length) {
-      const expanded: Record<string, boolean> = {};
-      for (const [cat, catObj] of Object.entries(EXHIBITION_TYPES_DB)) {
-        if (catObj.options.some(opt => initialConfig.selectedTypes.includes(opt))) {
-          expanded[cat] = true;
-        }
-      }
-      return expanded;
+    const venues = Object.keys(VENUES);
+    if (initialConfig?.selectedVenues?.length) {
+      return Object.fromEntries(initialConfig.selectedVenues.map((v) => [v, true]));
     }
-    return Object.fromEntries(STYLE_CATEGORIES.slice(0, 2).map((c) => [c.cn, true]));
+    return Object.fromEntries(venues.slice(0, 2).map((v) => [v, true]));
   });
 
   // Sync unitCounts length with areaCount
@@ -118,16 +111,41 @@ export default function CurationConfigPanel({
     });
   }, [areaCount, unitCounts]);
 
-  const toggleType = (opt: string) =>
-    setSelectedTypes((prev) =>
-      prev.includes(opt) ? prev.filter((t) => t !== opt) : [...prev, opt]
+  const toggleVenue = (venue: string) =>
+    setSelectedVenues((prev) => {
+      if (prev.includes(venue)) {
+        const subs = VENUES[venue]?.子分类 ?? [];
+        setSelectedSubtypes((ps) => {
+          const nextSubs = ps.filter((s) => !subs.includes(s));
+          setSelectedThemes((pt) => pt.filter((t) => themeOptionsFor(nextSubs).includes(t)));
+          return nextSubs;
+        });
+        return prev.filter((v) => v !== venue);
+      }
+      return [...prev, venue];
+    });
+
+  const toggleSubtype = (sub: string) =>
+    setSelectedSubtypes((prev) => {
+      const next = prev.includes(sub) ? prev.filter((s) => s !== sub) : [...prev, sub];
+      const venue = venueOfSubtype(sub);
+      if (venue && !prev.includes(sub)) setSelectedVenues((pv) => (pv.includes(venue) ? pv : [...pv, venue]));
+      setSelectedThemes((pt) => pt.filter((t) => themeOptionsFor(next).includes(t)));
+      return next;
+    });
+
+  const toggleTheme = (theme: string) =>
+    setSelectedThemes((prev) =>
+      prev.includes(theme) ? prev.filter((t) => t !== theme) : [...prev, theme]
     );
 
   const toggleCategory = (cat: string) =>
     setExpandedTypes((prev) => ({ ...prev, [cat]: !prev[cat] }));
 
   const buildConfig = (): CurationConfig => ({
-    selectedTypes,
+    selectedVenues,
+    selectedSubtypes,
+    selectedThemes,
     areaCount,
     unitCounts,
     subPartitionCounts,
@@ -162,8 +180,8 @@ export default function CurationConfigPanel({
   };
 
   const handleGenerate = () => {
-    if (selectedTypes.length === 0) {
-      alert("请至少选择一个展馆类型！");
+    if (selectedVenues.length === 0) {
+      alert("请至少选择一个展馆大类！");
       return;
     }
     if (useExisting && !existingOutline.trim()) {
@@ -187,52 +205,59 @@ export default function CurationConfigPanel({
         <div className="flex items-center justify-between mb-3">
           <h4 className="text-base font-bold text-white">
             展馆类型与功能定位
-            <span className="text-sm font-normal text-primary ml-2">（可多选，已选 {selectedTypes.length} 项）</span>
+            <span className="text-sm font-normal text-primary ml-2">
+              （已选 {selectedVenues.length} 大类 · {selectedSubtypes.length} 子分类 · {selectedThemes.length} 主题）
+            </span>
           </h4>
         </div>
         <p className="text-sm text-gray-500 mb-4 leading-relaxed">
-          基于功能定位、内容属性和叙事逻辑分类的展馆类型。空间美学及具体展区风格将在后续阶段单独个性化配置。
+          按功能定位与内容属性选择展馆大类，再细选子分类与内容主题。空间美学及展区风格将在后续阶段单独配置。
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          {Object.entries(EXHIBITION_TYPES_DB).map(([cat, catObj]) => {
-            const isExpanded = !!expandedTypes[cat];
+          {Object.entries(VENUES).map(([venue, cfg]) => {
+            const isExpanded = !!expandedTypes[venue];
+            const venueChecked = selectedVenues.includes(venue);
             return (
-              <div key={cat} className="rounded-xl bg-white/2 border border-white/5 overflow-hidden">
-                <button
-                  type="button"
-                  className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-white/3 transition-all"
-                  onClick={() => toggleCategory(cat)}
-                >
-                  <div>
-                    <span className="text-sm font-bold text-white">{cat}</span>
-                    <p className="text-[11px] text-gray-500 mt-0.5">{catObj.desc}</p>
-                  </div>
-                  {isExpanded ? (
-                    <ChevronUp className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
-                  ) : (
-                    <ChevronDown className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
-                  )}
-                </button>
+              <div key={venue} className="rounded-xl bg-white/2 border border-white/5 overflow-hidden">
+                <div className="w-full flex items-center justify-between px-4 py-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleVenue(venue)}
+                    className="flex items-start gap-2 text-left flex-1 min-w-0"
+                  >
+                    {venueChecked
+                      ? <CheckSquare className="h-3.5 w-3.5 text-primary flex-shrink-0 mt-0.5" />
+                      : <Square className="h-3.5 w-3.5 text-gray-500 flex-shrink-0 mt-0.5" />}
+                    <span className="min-w-0">
+                      <span className={`text-sm font-bold ${venueChecked ? "text-white" : "text-gray-300"}`}>{venue}</span>
+                      <span className="block text-[11px] text-gray-500 mt-0.5">{cfg.desc}</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(venue)}
+                    title="展开/收起子分类"
+                    className="ml-2 flex-shrink-0 text-gray-500 hover:text-gray-300"
+                  >
+                    {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  </button>
+                </div>
                 {isExpanded && (
                   <div className="border-t border-white/5 p-3 grid grid-cols-2 gap-2">
-                    {catObj.options.map((opt) => {
-                      const checked = selectedTypes.includes(opt);
+                    {cfg.子分类.map((opt) => {
+                      const checked = selectedSubtypes.includes(opt);
                       return (
                         <button
                           key={opt}
                           type="button"
-                          onClick={() => toggleType(opt)}
+                          onClick={() => toggleSubtype(opt)}
                           className={`flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm text-left transition-all border ${
                             checked
                               ? "bg-primary/15 border-primary/40 text-white"
                               : "bg-white/2 border-white/5 text-gray-400 hover:text-white hover:bg-white/5"
                           }`}
                         >
-                          {checked ? (
-                            <CheckSquare className="h-3 w-3 text-primary flex-shrink-0" />
-                          ) : (
-                            <Square className="h-3 w-3 flex-shrink-0" />
-                          )}
+                          {checked ? <CheckSquare className="h-3 w-3 text-primary flex-shrink-0" /> : <Square className="h-3 w-3 flex-shrink-0" />}
                           <span>{opt}</span>
                         </button>
                       );
@@ -243,6 +268,37 @@ export default function CurationConfigPanel({
             );
           })}
         </div>
+      </div>
+
+      {/* Section: 内容主题（随所选子分类联动） */}
+      <div>
+        <h4 className="text-base font-bold text-white mb-2">
+          内容主题聚焦
+          <span className="text-sm font-normal text-gray-500 ml-2">（随所选子分类联动，可多选）</span>
+        </h4>
+        {selectedSubtypes.length === 0 ? (
+          <p className="text-sm text-gray-600">选择子分类后，这里显示可选的内容主题。</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {themeOptionsFor(selectedSubtypes).map((theme) => {
+              const checked = selectedThemes.includes(theme);
+              return (
+                <button
+                  key={theme}
+                  type="button"
+                  onClick={() => toggleTheme(theme)}
+                  className={`px-3 py-1.5 rounded-full text-sm transition-all border ${
+                    checked
+                      ? "bg-primary/15 border-primary/40 text-white"
+                      : "bg-white/2 border-white/5 text-gray-400 hover:text-white hover:bg-white/5"
+                  }`}
+                >
+                  {theme}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Section: Integrate an existing client outline */}

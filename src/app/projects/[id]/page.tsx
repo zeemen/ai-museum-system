@@ -244,11 +244,13 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
       // Derive structural config from saved output — always update on regeneration.
       // Prefer the generated outline's structure; fall back to the saved config when
-      // no outline exists yet. Saved selectedTypes are preserved in both cases.
+      // no outline exists yet. Saved venue/subtype selections are preserved in both cases.
       if (curContent?.areas && Array.isArray(curContent.areas) && (!curationConfig || curationJustRegenerated)) {
         const areas = curContent.areas;
         setCurationConfig({
-          selectedTypes: cfgContent?.selectedTypes ?? [],
+          selectedVenues: cfgContent?.selectedVenues ?? [],
+          selectedSubtypes: cfgContent?.selectedSubtypes ?? [],
+          selectedThemes: cfgContent?.selectedThemes ?? [],
           areaCount: areas.length,
           unitCounts: areas.map((a) => (a.units ?? []).length),
           subPartitionCounts: areas.map((a) =>
@@ -299,7 +301,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       } else if (curContent) {
         const guessText = [
           data.project?.type, curContent?.name, curContent?.theme, data.project?.theme,
-          (cfgContent?.selectedTypes ?? []).join(" "),
+          [...(cfgContent?.selectedVenues ?? []), ...(cfgContent?.selectedSubtypes ?? [])].join(" "),
         ].filter(Boolean).join(" ");
         const categoryGuess = guessCategoryId(guessText);
         const subtypeGuess = guessSubtypeCn(categoryGuess, guessText);
@@ -397,7 +399,9 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     try {
       const body: Record<string, unknown> = { stage };
       if (stage === "curation" && config) {
-        body.hallTypes = config.selectedTypes;
+        body.hallTypes = config.selectedVenues;
+        body.hallSubtypes = config.selectedSubtypes;
+        body.hallThemes = config.selectedThemes;
         body.areaCount = config.areaCount;
         body.unitCounts = config.unitCounts;
         body.subPartitionCounts = config.subPartitionCounts;

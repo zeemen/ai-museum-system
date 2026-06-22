@@ -111,13 +111,13 @@ export const DECOR: TBLib = {
   gradient_color:   { label: "色块渐变", cn: "大色块渐变", en: "large color-field gradient" },
 };
 
-// ── 色彩体系（展区专属主色） ─────────────────────────────────────────────────
-// 每色携带 §5.1「135° 斜向渐变」起止 HSL；indigo/forest/slate/ochre 严格对应说明书四大展区色区间。
+// ── 色彩体系（部分专属主色） ─────────────────────────────────────────────────
+// 每色携带 §5.1「135° 斜向渐变」起止 HSL；indigo/forest/slate/ochre 严格对应说明书四大部分色区间。
 export const COLOR_PALETTE: SwatchOption[] = [
-  { id: "indigo",   cn: "深蓝→黛青", hex: "#2C4869", en: "deep blue to dark teal",      hslFrom: "210,60%,15%", hslTo: "190,50%,10%" }, // §5.1 第一展区
-  { id: "forest",   cn: "青金→墨绿", hex: "#1F4A3C", en: "lapis blue to deep green",     hslFrom: "220,65%,20%", hslTo: "160,40%,12%" }, // §5.1 第二展区
-  { id: "slate",    cn: "深空紫→藏青", hex: "#3A3358", en: "deep violet to navy",         hslFrom: "280,40%,15%", hslTo: "230,55%,10%" }, // §5.1 第三展区
-  { id: "ochre",    cn: "暖赭石→绯红", hex: "#7A4A2E", en: "warm ochre to crimson",       hslFrom: "25,50%,25%",  hslTo: "350,45%,15%" }, // §5.1 第四展区
+  { id: "indigo",   cn: "深蓝→黛青", hex: "#2C4869", en: "deep blue to dark teal",      hslFrom: "210,60%,15%", hslTo: "190,50%,10%" }, // §5.1 第一部分
+  { id: "forest",   cn: "青金→墨绿", hex: "#1F4A3C", en: "lapis blue to deep green",     hslFrom: "220,65%,20%", hslTo: "160,40%,12%" }, // §5.1 第二部分
+  { id: "slate",    cn: "深空紫→藏青", hex: "#3A3358", en: "deep violet to navy",         hslFrom: "280,40%,15%", hslTo: "230,55%,10%" }, // §5.1 第三部分
+  { id: "ochre",    cn: "暖赭石→绯红", hex: "#7A4A2E", en: "warm ochre to crimson",       hslFrom: "25,50%,25%",  hslTo: "350,45%,15%" }, // §5.1 第四部分
   { id: "cinnabar", cn: "朱砂红",   hex: "#A8392B", en: "cinnabar red",                hslFrom: "8,60%,30%",   hslTo: "350,45%,18%" },
   { id: "ink",      cn: "墨黑",     hex: "#1E1B17", en: "ink black",                  hslFrom: "40,10%,12%",  hslTo: "30,8%,6%" },
   { id: "celadon",  cn: "青瓷绿",   hex: "#5A6E5A", en: "celadon green",              hslFrom: "120,14%,32%", hslTo: "150,20%,20%" },
@@ -128,7 +128,7 @@ export const COLOR_PALETTE: SwatchOption[] = [
   { id: "paper",    cn: "暖白",     hex: "#E8DFC9", en: "warm off-white",             hslFrom: "45,28%,82%",  hslTo: "40,22%,72%" }, // §3.1 暖白基底
 ];
 
-// ── 底纹母题（展区专属） ─────────────────────────────────────────────────────
+// ── 底纹母题（部分专属） ─────────────────────────────────────────────────────
 export const MOTIFS: MotifOption[] = [
   { id: "wave",       cn: "水波江河", en: "wave river motif" },
   { id: "mountain",   cn: "山岭峰峦", en: "mountain peak motif" },
@@ -155,9 +155,9 @@ export const NUM_STYLES: { id: string; label: string }[] = [
 ];
 
 export const LEVEL_OPTIONS: { id: "1" | "2" | "3"; label: string }[] = [
-  { id: "3", label: "3 级（展区 / 单元 / 子分区）" },
-  { id: "2", label: "2 级（展区 / 单元）" },
-  { id: "1", label: "1 级（仅展区）" },
+  { id: "3", label: "3 级（部分 / 单元 / 组）" },
+  { id: "2", label: "2 级（部分 / 单元）" },
+  { id: "1", label: "1 级（仅部分）" },
 ];
 
 export const AI_TOOLS: { id: string; label: string }[] = [
@@ -228,7 +228,7 @@ export const INFO_DENSITY: { id: string; label: string; en: string }[] = [
 /** 图版图形分级重点。 */
 export const GRAPHIC_FOCUS: TBLib = {
   emblem:   { label: "标识图形为主", cn: "大尺度标识/徽志图形", en: "large emblematic identity graphic" },
-  map:      { label: "地图索引", cn: "展区位置地图索引", en: "location map and wayfinding index" },
+  map:      { label: "地图索引", cn: "部分位置地图索引", en: "location map and wayfinding index" },
   timeline: { label: "时间轴", cn: "时间轴/断代条", en: "timeline / chronological bar" },
   data:     { label: "数据图表", cn: "数据可视化图表", en: "data visualization charts" },
   image:    { label: "图片为主", cn: "组照网格图片", en: "organized photo grid" },

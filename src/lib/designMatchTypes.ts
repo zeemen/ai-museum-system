@@ -1,7 +1,7 @@
 // Client-safe — no server imports
 //
 // 04 展示设计各子 Agent（展品展项 / 展立面 / 平面图形 / 多媒体互动 / 灯光照明）
-// 共享的「AI 智能匹配 + 资料上传」基础类型与通用工具。各子 Agent 的子分区配置
+// 共享的「AI 智能匹配 + 资料上传」基础类型与通用工具。各子 Agent 的组配置
 // 结构一致（areas → units → subPartitions[字段数组 + custom]），故匹配的提示词
 // 构建、菜单库清单、结果校验均可复用。
 
@@ -46,7 +46,7 @@ export function optionLibraryText(groups: MatchGroup[]): string {
   }).join("\n");
 }
 
-// 为匹配输出构建 JSON 骨架（含每个有效子分区的各字段占位）。
+// 为匹配输出构建 JSON 骨架（含每个有效组的各字段占位）。
 export function buildMatchSkeleton(curationData: CurationData, groups: MatchGroup[]): string {
   const areas: CurationArea[] = curationData.areas ?? [];
   const fieldStub = `{ ${groups.map((g) => `"${g.field}": []`).join(", ")}, "custom": "" }`;
@@ -61,7 +61,7 @@ export function buildMatchSkeleton(curationData: CurationData, groups: MatchGrou
   }).join(",\n") + "\n  }\n}";
 }
 
-// 单元级骨架（顶部设计等「只划分到单元」的学科）：每个单元一套字段，不下钻子分区。
+// 单元级骨架（顶部设计等「只划分到单元」的学科）：每个单元一套字段，不下钻组。
 export function buildUnitMatchSkeleton(curationData: CurationData, groups: MatchGroup[]): string {
   const areas: CurationArea[] = curationData.areas ?? [];
   const fieldStub = `{ ${groups.map((g) => `"${g.field}": []`).join(", ")}, "custom": "" }`;
@@ -73,7 +73,7 @@ export function buildUnitMatchSkeleton(curationData: CurationData, groups: Match
   }).join(",\n") + "\n  }\n}";
 }
 
-// 把 AI 返回的某子分区选择裁剪为合法值（校验 id 存在性 + 限制数量），并保留 custom。
+// 把 AI 返回的某组选择裁剪为合法值（校验 id 存在性 + 限制数量），并保留 custom。
 export function sanitizeMatchNode(
   raw: Record<string, unknown> | null | undefined,
   groups: MatchGroup[]

@@ -3,7 +3,7 @@
 import React from "react";
 import { FileText, LayoutGrid } from "lucide-react";
 
-// 在各展区/单元/子分区只读展示「内容大纲」与「布展大纲」，
+// 在各部分/单元/组只读展示「内容大纲」与「布展大纲」，
 // 作为空间子 Agent 的输入依据，供用户对照查看。
 interface NodeOutlineRefProps {
   contentOutline?: string;   // 内容大纲（展示内容与叙事要点）

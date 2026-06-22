@@ -4,7 +4,7 @@ import { AgentStreamCallback } from "@/lib/agentRunner";
 import { resolveModelOverride } from "@/lib/modelResolve";
 import { errorMessage } from "@/lib/errors";
 
-// AI 智能匹配各子分区配置参数，支持 04 展示设计全部 4 个子 Agent
+// AI 智能匹配各组配置参数，支持 04 展示设计全部 4 个子 Agent
 // （exhibit_design / wall_design / lighting_design / digital_design）。
 export async function POST(
   req: NextRequest,

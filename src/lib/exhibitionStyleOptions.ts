@@ -1,8 +1,8 @@
 // Client-safe — no server imports
 //
-// 展区智能风格匹配 · 逻辑层
+// 部分智能风格匹配 · 逻辑层
 // 蓝本：01-展馆策划/aigc_zone_smart_style_matcher.html
-// 在 exhibitionStyleData.ts 的两级分类（展区类型 → 主题分类）与 8 维属性库之上，
+// 在 exhibitionStyleData.ts 的两级分类（部分类型 → 主题分类）与 8 维属性库之上，
 // 提供状态模型、智能匹配、内容感知增强与「通用风格 + 内容专属」两段式中英双语提示词。
 
 import {
@@ -39,7 +39,7 @@ export type {
 // ─── State model ──────────────────────────────────────────────────────────────
 
 export interface ZoneStyleState {
-  category: string; // 展区类型（L1 大类 id）
+  category: string; // 部分类型（L1 大类 id）
   subtype: string; // 主题分类（L2 子类型 cn）
   attrs: Partial<Record<StyleAttrKey, string>>;
   overrides: StyleAttrKey[]; // 手动覆写过的维度
@@ -47,7 +47,7 @@ export interface ZoneStyleState {
 
 export interface ExhibitionStyleConfig {
   tool: string; // 全局 AIGC 工具
-  zones: Record<string, ZoneStyleState>; // 按展区 id 存
+  zones: Record<string, ZoneStyleState>; // 按部分 id 存
 }
 
 // ─── Lookups ────────────────────────────────────────────────────────────────
@@ -91,7 +91,7 @@ export function autoMatchAttrs(categoryId: string, subtypeCn: string): Partial<R
 
 // ─── 内容感知增强 ───────────────────────────────────────────────────────────────
 
-// 扫描展区布展内容文本，返回去重后的英文场景元素增强短语。
+// 扫描部分布展内容文本，返回去重后的英文场景元素增强短语。
 export function getContentEnhancements(content?: string): string[] {
   const lower = (content ?? "").toLowerCase();
   if (!lower.trim()) return [];
@@ -139,7 +139,7 @@ export function guessSubtypeCn(categoryId: string, text?: string): string {
   return "";
 }
 
-// 构建默认配置：每个展区一条；猜出主题分类时预填并自动匹配 8 维。
+// 构建默认配置：每个部分一条；猜出主题分类时预填并自动匹配 8 维。
 export function buildDefaultExhibitionStyleConfig(
   curationData: { areas?: Array<{ id: string }> } | null | undefined,
   categoryGuess = "",
@@ -169,7 +169,7 @@ function splitKeywords(kw: string): { cn: string; en: string } {
 
 export interface StylePrompt { cn: string; en: string; }
 
-// contentText：本展区布展内容文本，用于内容专属增强（关键词识别）。
+// contentText：本部分布展内容文本，用于内容专属增强（关键词识别）。
 export function buildStylePrompt(zone: ZoneStyleState, tool: string, contentText?: string): StylePrompt {
   const sub = findSubtype(zone.category, zone.subtype);
   if (!sub) return { cn: "—", en: "—" };

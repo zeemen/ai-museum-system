@@ -240,7 +240,7 @@ export default function AreaSizeEditor({
             <button
               type="button"
               onClick={distributeToAreas}
-              title="将总面积均匀分配给各展区"
+              title="将总面积均匀分配给各部分"
               className="flex items-center gap-1 text-[10px] text-primary hover:text-white bg-primary/10 hover:bg-primary/25 px-2 py-0.5 rounded transition-all"
             >
               <Shuffle className="h-2.5 w-2.5" />
@@ -261,7 +261,7 @@ export default function AreaSizeEditor({
           {/* Total budget bar */}
           <BudgetBar used={totalUsed} total={config.totalExhibitionArea} />
 
-          {/* Area grid — 每行并列 3 个展区 */}
+          {/* Area grid — 每行并列 3 个部分 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 items-start">
             {areas.map((area, aIdx: number) => {
               const areaSize = config.areas[area.id]?.area ?? 0;
@@ -294,7 +294,7 @@ export default function AreaSizeEditor({
                       <button
                         type="button"
                         onClick={() => distributeToUnits(area.id, units)}
-                        title="将展区面积均匀分配给各单元"
+                        title="将部分面积均匀分配给各单元"
                         className="text-[10px] text-gray-400 hover:text-primary px-1 py-0.5 rounded hover:bg-primary/10 transition-all flex-shrink-0"
                       >
                         <Shuffle className="h-2.5 w-2.5" />
@@ -350,7 +350,7 @@ export default function AreaSizeEditor({
                                 <button
                                   type="button"
                                   onClick={() => distributeToSps(area.id, unit.id, sps)}
-                                  title="将单元面积均匀分配给各子分区"
+                                  title="将单元面积均匀分配给各组"
                                   className="text-[10px] text-gray-400 hover:text-primary px-1 py-0.5 rounded hover:bg-primary/10 transition-all flex-shrink-0"
                                 >
                                   <Shuffle className="h-2.5 w-2.5" />

@@ -247,20 +247,20 @@ export default function ArchConditionPanel({
         className="w-full flex items-center gap-2 px-4 py-3 bg-white/3 hover:bg-white/5 transition-all text-left"
       >
         {collapsed ? <ChevronRight className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
-        <span className="text-sm font-bold text-white flex-1">各展区建筑条件</span>
+        <span className="text-sm font-bold text-white flex-1">各部分建筑条件</span>
         <span className="text-[11px] text-gray-500 mr-2">
-          {totalSelected > 0 ? `已设定 ${totalSelected} 项条件` : "为每个展区设定建筑空间条件"}
+          {totalSelected > 0 ? `已设定 ${totalSelected} 项条件` : "为每个部分设定建筑空间条件"}
         </span>
       </button>
 
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[11px] text-gray-500">
-            参考空间结构提示词菜单，为每个展区设定净空层高与垂直·窗·顶·地 4 类空间维度，参数将自动注入 AI 设计提示词。（平面形态已并入「展区布展形态」）
+            参考空间结构提示词菜单，为每个部分设定净空层高与垂直·窗·顶·地 4 类空间维度，参数将自动注入 AI 设计提示词。（平面形态已并入「部分布展形态」）
           </p>
           <div className="flex items-start gap-1.5 text-[11px] text-sky-400/80 bg-sky-400/5 border border-sky-400/15 rounded-lg px-2.5 py-1.5">
             <Layers className="h-3.5 w-3.5 mt-0.5 flex-shrink-0" />
-            <span>建筑条件只设定到展区层级；展区下的各单元、子分区将自动延续所属展区的建筑条件参数。</span>
+            <span>建筑条件只设定到部分层级；部分下的各单元、组将自动延续所属部分的建筑条件参数。</span>
           </div>
 
           <div className="flex flex-col gap-2">

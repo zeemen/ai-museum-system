@@ -36,8 +36,8 @@ interface TitleDesignPanelProps {
   adviseRationale?: string;
 }
 
-const LEVEL_BADGE: Record<TitleBoardLevel, string> = { part: "展区板", unit: "单元板", group: "子分区板" };
-const LEVEL_CARD_TITLE: Record<TitleBoardLevel, string> = { part: "一级 · 展区级标题板", unit: "二级 · 单元级标题板", group: "三级 · 子分区级标题板" };
+const LEVEL_BADGE: Record<TitleBoardLevel, string> = { part: "部分板", unit: "单元板", group: "组板" };
+const LEVEL_CARD_TITLE: Record<TitleBoardLevel, string> = { part: "一级 · 部分级标题板", unit: "二级 · 单元级标题板", group: "三级 · 组级标题板" };
 const LEVEL_INDENT: Record<TitleBoardLevel, string> = { part: "", unit: "ml-4", group: "ml-8" };
 const SERIES_KEY = "__series__";
 
@@ -224,7 +224,7 @@ export default function TitleDesignPanel({
             <Type className="h-5 w-5 text-primary" />展馆目录主题板 · 三级分级设计
           </h3>
           <p className="text-sm text-gray-400 mt-0.5">
-            展区/单元/子分区三级标题板分别设计、格式各有差异；同级标题板全馆一致。每个展区专属主色与底纹做差异化。
+            部分/单元/组三级标题板分别设计、格式各有差异；同级标题板全馆一致。每个部分专属主色与底纹做差异化。
           </p>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -251,9 +251,9 @@ export default function TitleDesignPanel({
       <details className="rounded-lg bg-black/20 border border-white/8">
         <summary className="cursor-pointer select-none px-3 py-2 text-xs font-bold text-gray-300">🎓 顶级展馆标题板设计师 · skill 要点</summary>
         <div className="px-3 pb-3 text-[12px] text-gray-300 leading-relaxed flex flex-col gap-1">
-          <div><span className="font-semibold text-gray-100">三级体系：</span>展区/单元/子分区分别设计；同级全馆一致；尺寸·字高·字厚·色带逐级递减。</div>
+          <div><span className="font-semibold text-gray-100">三级体系：</span>部分/单元/组分别设计；同级全馆一致；尺寸·字高·字厚·色带逐级递减。</div>
           <div><span className="font-semibold text-gray-100">统一约束：</span>立体字全馆同批次金属、主标题≤2 款 Heavy 黑体、照明统一 3200K±150K·Ra≥95。</div>
-          <div><span className="font-semibold text-gray-100">差异化：</span>各展区主色 135° 斜向渐变 + 微蚀底纹母题区分。</div>
+          <div><span className="font-semibold text-gray-100">差异化：</span>各部分主色 135° 斜向渐变 + 微蚀底纹母题区分。</div>
           <div><span className="font-semibold text-gray-100">选材即叙事：</span>历史→石/铜/木、科技→金属/玻璃、生态→木/竹/夯土、工业→耐候钢/水泥、艺术→清水混凝土/铜。</div>
           <div><span className="font-semibold text-gray-100">原则：</span>叙事匹配·耐久优先·安全合规·灯光配合·预算平衡·统一中见层次。</div>
         </div>
@@ -318,14 +318,14 @@ export default function TitleDesignPanel({
         )}
       </div>
 
-      {/* ── 展区专属主色 + 底纹 ── */}
+      {/* ── 部分专属主色 + 底纹 ── */}
       <div className="rounded-xl border border-white/10 p-4 flex flex-col gap-3">
-        <span className="text-sm font-bold text-white">展区专属（差异化变量 · 各展区主色与底纹各异）</span>
+        <span className="text-sm font-bold text-white">部分专属（差异化变量 · 各部分主色与底纹各异）</span>
         {partBoards.map(pb => {
           const st = config.areaStyles[pb.areaId];
           return (
             <div key={pb.areaId} className="flex flex-col gap-1.5 border-b border-white/5 pb-2 last:border-0">
-              <span className="text-[13px] font-semibold text-gray-100">{pb.numCn} · {pb.titleCn || "(未命名展区)"}</span>
+              <span className="text-[13px] font-semibold text-gray-100">{pb.numCn} · {pb.titleCn || "(未命名部分)"}</span>
               <div className="flex flex-wrap gap-1">
                 {COLOR_PALETTE.map(c => (
                   <button key={c.id} type="button" onClick={() => patchAreaStyle(pb.areaId, { color: c.id })}
@@ -362,7 +362,7 @@ export default function TitleDesignPanel({
               <span className="h-3 w-3 rounded-full flex-shrink-0" style={{ backgroundColor: b.color.hex }} />
             </button>
           ))}
-          {boards.length === 0 && <span className="text-xs text-gray-400 px-2 py-2">大纲无展区数据</span>}
+          {boards.length === 0 && <span className="text-xs text-gray-400 px-2 py-2">大纲无部分数据</span>}
         </div>
 
         {/* detail */}
@@ -373,7 +373,7 @@ export default function TitleDesignPanel({
               <div className="rounded-xl border border-white/10 p-3 grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-3 flex items-center gap-2 flex-wrap">
                   <span className="text-xs font-bold text-gray-400 bg-white/5 border border-white/8 px-1.5 py-0.5 rounded">{LEVEL_BADGE[selectedBoard.level]} {selectedBoard.numCn}</span>
-                  <span className="text-xs text-gray-400">设计参数取自「{LEVEL_BADGE[selectedBoard.level]}」级（同级全馆一致），主色/底纹取自所属展区</span>
+                  <span className="text-xs text-gray-400">设计参数取自「{LEVEL_BADGE[selectedBoard.level]}」级（同级全馆一致），主色/底纹取自所属部分</span>
                 </div>
                 <Field label="中文主题词 *">
                   <input type="text" value={selectedBoard.titleCn} placeholder="（来自大纲，可覆写）"

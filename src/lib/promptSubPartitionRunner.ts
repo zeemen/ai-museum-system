@@ -35,7 +35,7 @@ export interface SpEngines {
   gptImage?: string;
 }
 
-/** 单个子分区（含「单元视同子分区」）的最终制作效果图提示词。 */
+/** 单个组（含「单元视同组」）的最终制作效果图提示词。 */
 export interface SpSynthResult {
   areaId: string;
   unitId: string;
@@ -86,8 +86,8 @@ function templateEngines(cnBlock: string, enBase: string): SpEngines {
 }
 
 function buildSynthPrompt(spTitle: string, cnBlock: string, enBase: string, aspectRatio: string): string {
-  return `下面是子分区「${spTitle}」按固定结构整合的全部设计要素，15 段结构为：
-展区类型 + 主题分类 + 建筑空间结构 + 展示风格类型 + 内容描述 + 布展内容 + 分区标题板 + 展墙立面设计 + 展品展项陈列设计 + 展平面设计 + 数字多媒体展项设计 + 灯光照明设计 + 镜头视角 + 画面分辨率 + 画面比例。
+  return `下面是组「${spTitle}」按固定结构整合的全部设计要素，15 段结构为：
+部分类型 + 主题分类 + 建筑空间结构 + 展示风格类型 + 内容描述 + 布展内容 + 分区标题板 + 展墙立面设计 + 展品展项陈列设计 + 展平面设计 + 数字多媒体展项设计 + 灯光照明设计 + 镜头视角 + 画面分辨率 + 画面比例。
 （这 15 段映射到你「七层结构」的：空间锚定/布局动线/展陈主体/材质肌理/照明氛围/视角构图/输出规格。）
 画面比例 = ${aspectRatio}（Midjourney 后缀与即梦末尾的 --ar 均用此值）。
 
@@ -97,7 +97,7 @@ ${cnBlock}
 【英文引擎基底（内部种子，仅供改写参考，不要原样照抄）】
 ${enBase}
 
-【任务】严格保留上述 15 段结构信息，按你的平台适配规则，为本子分区分别重排出四个平台各自最优的提示词，并给出推荐首选平台与负向词。分区标题板文字必须带双引号原样保留；不得遗漏风格/展项/灯光/镜头/分辨率/画幅。按【输出契约】只返回 JSON。`;
+【任务】严格保留上述 15 段结构信息，按你的平台适配规则，为本组分别重排出四个平台各自最优的提示词，并给出推荐首选平台与负向词。分区标题板文字必须带双引号原样保留；不得遗漏风格/展项/灯光/镜头/分辨率/画幅。按【输出契约】只返回 JSON。`;
 }
 
 function extractJson(responseText: string): string {
@@ -133,11 +133,11 @@ export async function runPromptSubPartition(
   const curationData = curationOutput.content as CurationData;
   const areas: CurationArea[] = curationData.areas ?? [];
   const area = areas.find((a: CurationArea) => a.id === areaId);
-  if (!area) throw new Error(`展区 ${areaId} 未找到`);
+  if (!area) throw new Error(`部分 ${areaId} 未找到`);
   const unit = (area.units ?? []).find((u: CurationUnit) => u.id === unitId);
   if (!unit) throw new Error(`单元 ${unitId} 未找到`);
   const effSp = effectiveSubPartitions(unit).find((s) => s.id === spId);
-  if (!effSp) throw new Error(`子分区 ${spId} 未找到`);
+  if (!effSp) throw new Error(`组 ${spId} 未找到`);
 
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
   emit("log", `[${effSp.title}] Prompt 合成启动`);

@@ -9,8 +9,8 @@ import {
 import { getChNum, getAreaLabel } from "@/lib/curationLabels";
 
 // ─────────────────── Types ───────────────────
-// content      = 布展大纲（空间布展/陈列形式，与展区/单元/子分区一一对应）
-// contentOutline = 内容大纲（展示内容/叙事要点，与展区/单元/子分区一一对应）
+// content      = 布展大纲（空间布展/陈列形式，与部分/单元/组一一对应）
+// contentOutline = 内容大纲（展示内容/叙事要点，与部分/单元/组一一对应）
 export interface SubPartition { id: string; title: string; style: string; content: string; contentOutline?: string; }
 export interface Exhibit { id: string; title: string; content: string; }
 export interface Unit { id: string; title: string; style: string; content: string; contentOutline?: string; subPartitions: SubPartition[]; }
@@ -20,7 +20,7 @@ export interface CurationOutlineData {
   name: string;
   theme: string;
   positioning: string;
-  // 策展大纲（策展理念/叙事主线/整体结构逻辑，不映射到各展区）
+  // 策展大纲（策展理念/叙事主线/整体结构逻辑，不映射到各部分）
   curationOutline?: string;
   areas: Area[];
 }
@@ -71,12 +71,12 @@ function generateMarkdown(data: CurationOutlineData): string {
   md += `## 一、展馆核心信息\n\n`;
   md += `- **核心主题**：${data.theme}\n`;
   md += `- **核心定位**：${data.positioning}\n\n`;
-  md += `## 二、空间展区规划大纲\n\n`;
+  md += `## 二、空间部分规划大纲\n\n`;
   data.areas.forEach((area, aIdx) => {
     const label = getAreaLabel(aIdx, data.areas.length);
     md += `### ${label}：${area.title}\n\n`;
     md += `**空间风格**：${area.style || "未设定"}\n\n`;
-    md += `**展区概述**：\n${area.content}\n\n`;
+    md += `**部分概述**：\n${area.content}\n\n`;
     if (area.exhibits?.length > 0) {
       md += `#### 重点展项：\n\n`;
       area.exhibits.forEach((ex, i) => {
@@ -86,10 +86,10 @@ function generateMarkdown(data: CurationOutlineData): string {
     }
     area.units.forEach((unit, uIdx) => {
       md += `#### 第${getChNum(uIdx + 1)}展示单元：${unit.title}\n\n`;
-      md += `- **风格**：${unit.style || "沿用展区风格"}\n`;
+      md += `- **风格**：${unit.style || "沿用部分风格"}\n`;
       md += `- **展示重点**：${unit.content}\n\n`;
       unit.subPartitions?.forEach((sp, spIdx) => {
-        md += `##### 子分区${getChNum(spIdx + 1)}：${sp.title}\n\n`;
+        md += `##### 组${getChNum(spIdx + 1)}：${sp.title}\n\n`;
         md += `风格：${sp.style || "沿用单元风格"}\n\n${sp.content}\n\n`;
       });
     });
@@ -115,27 +115,27 @@ function buildPrompts(data: CurationOutlineData) {
     const aLabel = getAreaLabel(aIdx, data.areas.length);
     const aEN = getEN(area.style || "");
     rows.push({
-      id: area.id, level: "展区级", areaLabel: aLabel, title: area.title, style: area.style || "未设定",
+      id: area.id, level: "部分级", areaLabel: aLabel, title: area.title, style: area.style || "未设定",
       promptEN: `Interior rendering of "${area.title}" exhibition zone. ${aEN}. ${area.content.slice(0, 120)}. Photorealistic, V-Ray render, 8K, cinematic lighting, --ar 16:9`,
-      promptZH: `专业展馆展区空间效果图。展区名称：【${area.title}】。风格定位：${area.style || "现代设计"}。展示内容：${area.content.slice(0, 160)}。高精度超写实渲染，专业摄影风格，--ar 16:9`,
+      promptZH: `专业展馆部分空间效果图。部分名称：【${area.title}】。风格定位：${area.style || "现代设计"}。展示内容：${area.content.slice(0, 160)}。高精度超写实渲染，专业摄影风格，--ar 16:9`,
     });
     area.units.forEach((unit, uIdx) => {
       const uLabel = `第${getChNum(uIdx + 1)}单元`;
       const uStyle = unit.style || area.style || "";
       const uEN = getEN(uStyle);
       rows.push({
-        id: unit.id, level: "单元级", areaLabel: aLabel, unitLabel: uLabel, title: unit.title, style: uStyle || "沿用展区",
+        id: unit.id, level: "单元级", areaLabel: aLabel, unitLabel: uLabel, title: unit.title, style: uStyle || "沿用部分",
         promptEN: `Interior rendering of "${unit.title}" exhibition unit. ${uEN}. ${unit.content.slice(0, 120)}. Photorealistic, high detail, architectural photography, --ar 16:9`,
-        promptZH: `展馆展示单元效果图。单元名称：【${unit.title}】。风格：${uStyle || "沿用展区风格"}。展示重点：${unit.content.slice(0, 160)}。超写实渲染，--ar 16:9`,
+        promptZH: `展馆展示单元效果图。单元名称：【${unit.title}】。风格：${uStyle || "沿用部分风格"}。展示重点：${unit.content.slice(0, 160)}。超写实渲染，--ar 16:9`,
       });
       unit.subPartitions?.forEach((sp, spIdx) => {
         const spStyle = sp.style || uStyle || "";
         const spEN = getEN(spStyle);
         rows.push({
-          id: sp.id, level: "子分区级", areaLabel: aLabel, unitLabel: uLabel, spLabel: `子分区${getChNum(spIdx + 1)}`,
+          id: sp.id, level: "组级", areaLabel: aLabel, unitLabel: uLabel, spLabel: `组${getChNum(spIdx + 1)}`,
           title: sp.title, style: spStyle || "沿用单元",
           promptEN: `Exhibition subspace "${sp.title}". ${spEN}. ${sp.content.slice(0, 120)}. Photorealistic, 8K ultra detail, --ar 16:9`,
-          promptZH: `展馆子分区效果图。分区名称：【${sp.title}】。风格：${spStyle || "沿用单元风格"}。内容描述：${sp.content.slice(0, 160)}。专业超写实渲染，--ar 16:9`,
+          promptZH: `展馆组效果图。分区名称：【${sp.title}】。风格：${spStyle || "沿用单元风格"}。内容描述：${sp.content.slice(0, 160)}。专业超写实渲染，--ar 16:9`,
         });
       });
     });
@@ -172,18 +172,18 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   const addArea = () => {
     const n = deepCopy(outline);
     const id = `area-${Date.now()}`;
-    n.areas.push({ id, title: `新增展区 ${n.areas.length + 1}`, style: "未来科技", content: "请填写展区概述...", exhibits: [], units: [] });
+    n.areas.push({ id, title: `新增部分 ${n.areas.length + 1}`, style: "未来科技", content: "请填写部分概述...", exhibits: [], units: [] });
     setOutline(n);
     setExpanded((p) => ({ ...p, [id]: true }));
-    triggerToast("已添加新展区");
+    triggerToast("已添加新部分");
   };
   const deleteArea = (aIdx: number) => {
-    if (outline.areas.length <= 1) { alert("至少需保留一个展区"); return; }
-    if (!confirm("确认删除该展区及其所有内容？")) return;
+    if (outline.areas.length <= 1) { alert("至少需保留一个部分"); return; }
+    if (!confirm("确认删除该部分及其所有内容？")) return;
     const n = deepCopy(outline);
     n.areas.splice(aIdx, 1);
     setOutline(n);
-    triggerToast("展区已删除");
+    triggerToast("部分已删除");
   };
   const moveArea = (aIdx: number, dir: "up" | "down") => {
     const tgt = dir === "up" ? aIdx - 1 : aIdx + 1;
@@ -250,15 +250,15 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   const addSP = (aIdx: number, uIdx: number) => {
     const n = deepCopy(outline);
     if (!n.areas[aIdx].units[uIdx].subPartitions) n.areas[aIdx].units[uIdx].subPartitions = [];
-    n.areas[aIdx].units[uIdx].subPartitions.push({ id: `sp-${Date.now()}`, title: "新增子分区", style: "未来科技", content: "说明此子分区的空间布置与展示概念..." });
+    n.areas[aIdx].units[uIdx].subPartitions.push({ id: `sp-${Date.now()}`, title: "新增组", style: "未来科技", content: "说明此组的空间布置与展示概念..." });
     setOutline(n);
-    triggerToast("已添加子分区");
+    triggerToast("已添加组");
   };
   const deleteSP = (aIdx: number, uIdx: number, spIdx: number) => {
     const n = deepCopy(outline);
     n.areas[aIdx].units[uIdx].subPartitions.splice(spIdx, 1);
     setOutline(n);
-    triggerToast("子分区已删除");
+    triggerToast("组已删除");
   };
 
 
@@ -326,13 +326,13 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
               </div>
             ))}
             <div>
-              <label className="text-xs text-gray-500 block mb-1">策展大纲（策展理念/叙事主线/整体结构，不映射展区）</label>
+              <label className="text-xs text-gray-500 block mb-1">策展大纲（策展理念/叙事主线/整体结构，不映射部分）</label>
               <textarea
                 rows={5}
                 value={outline.curationOutline ?? ""}
                 onChange={(e) => setOutline((p) => ({ ...p, curationOutline: e.target.value }))}
                 className={ta}
-                placeholder="策展总纲：策展理念与价值主张、核心叙事主线与情绪曲线、整体展区序列推导逻辑、观众认知与体验目标..."
+                placeholder="策展总纲：策展理念与价值主张、核心叙事主线与情绪曲线、整体部分序列推导逻辑、观众认知与体验目标..."
               />
               <p className="text-right text-[10px] text-gray-600 mt-0.5">{outline.curationOutline?.length ?? 0} 字</p>
             </div>
@@ -371,19 +371,19 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
                       {/* Area fields */}
                       <div className="grid grid-cols-1 gap-3">
                         <div>
-                          <label className="text-xs text-gray-500 mb-1 block">展区标题</label>
+                          <label className="text-xs text-gray-500 mb-1 block">部分标题</label>
                           <input type="text" value={area.title} onChange={(e) => setArea(aIdx, "title", e.target.value)} className={inp} />
                         </div>
                         <div>
                           <label className="text-xs text-gray-500 mb-1 block">内容大纲（展示内容/叙事要点，≥300字）</label>
                           <textarea rows={4} value={area.contentOutline ?? ""} onChange={(e) => setArea(aIdx, "contentOutline", e.target.value)} className={ta}
-                            placeholder="本展区展示什么：展示内容、叙事要点、信息层级、核心展品与知识点..." />
+                            placeholder="本部分展示什么：展示内容、叙事要点、信息层级、核心展品与知识点..." />
                           <p className="text-right text-[10px] text-gray-600 mt-0.5">{area.contentOutline?.length ?? 0} 字</p>
                         </div>
                         <div>
                           <label className="text-xs text-gray-500 mb-1 block">布展大纲（空间布展/陈列设计，≥300字）</label>
                           <textarea rows={5} value={area.content} onChange={(e) => setArea(aIdx, "content", e.target.value)} className={ta}
-                            placeholder="本展区怎么布展：空间布局、展陈形式手段、平面布置、色彩材质、灯光互动..." />
+                            placeholder="本部分怎么布展：空间布局、展陈形式手段、平面布置、色彩材质、灯光互动..." />
                           <p className="text-right text-[10px] text-gray-600 mt-0.5">{area.content?.length ?? 0} 字</p>
                         </div>
                       </div>
@@ -471,7 +471,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
                                     <div>
                                       <div className="flex items-center justify-between mb-1.5">
                                         <span className="text-[11px] font-bold text-violet-400 flex items-center gap-1">
-                                          <LayoutList className="h-3 w-3" /> 三级子分区 ({unit.subPartitions?.length ?? 0})
+                                          <LayoutList className="h-3 w-3" /> 三级组 ({unit.subPartitions?.length ?? 0})
                                         </span>
                                         <button onClick={() => addSP(aIdx, uIdx)} className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded text-violet-400 hover:bg-violet-500/10 border border-violet-400/20 transition-all">
                                           <Plus className="h-2.5 w-2.5" /> 添加
@@ -481,9 +481,9 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
                                         {(unit.subPartitions ?? []).map((sp, spIdx) => (
                                           <div key={sp.id} className="rounded border border-violet-400/15 bg-violet-500/3 p-2.5 flex flex-col gap-2">
                                             <div className="flex items-center gap-2">
-                                              <span className="text-[10px] text-violet-400 font-bold flex-shrink-0">子分区{getChNum(spIdx + 1)}</span>
+                                              <span className="text-[10px] text-violet-400 font-bold flex-shrink-0">组{getChNum(spIdx + 1)}</span>
                                               <input type="text" value={sp.title} onChange={(e) => setSP(aIdx, uIdx, spIdx, "title", e.target.value)}
-                                                className={`${inp} flex-1`} placeholder="子分区名称" />
+                                                className={`${inp} flex-1`} placeholder="组名称" />
                                               <button onClick={() => deleteSP(aIdx, uIdx, spIdx)} className="p-1 rounded text-gray-600 hover:text-red-400 flex-shrink-0 transition-all">
                                                 <X className="h-3 w-3" />
                                               </button>
@@ -491,7 +491,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
                                             <div>
                                               <label className="text-[10px] text-gray-600 mb-0.5 block">内容大纲（展示内容，≥150字）</label>
                                               <textarea rows={2} value={sp.contentOutline ?? ""} onChange={(e) => setSP(aIdx, uIdx, spIdx, "contentOutline", e.target.value)} className={ta}
-                                                placeholder="本子分区展示内容要点..." />
+                                                placeholder="本组展示内容要点..." />
                                             </div>
                                             <div>
                                               <label className="text-[10px] text-gray-600 mb-0.5 block">布展大纲（平面布置/展陈，≥150字）</label>
@@ -519,7 +519,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
           {/* Add area */}
           <button onClick={addArea}
             className="flex items-center justify-center gap-2 py-2.5 rounded-xl border border-dashed border-primary/30 text-sm text-primary hover:bg-primary/5 hover:border-primary/50 transition-all">
-            <Plus className="h-4 w-4" /> 新增展区
+            <Plus className="h-4 w-4" /> 新增部分
           </button>
 
           {/* Action bar */}
@@ -554,7 +554,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
           </div>
           <div className="flex flex-col gap-2">
             {prompts.map((row) => {
-              const levelColor = row.level === "展区级" ? "text-primary border-primary/30 bg-primary/5" : row.level === "单元级" ? "text-emerald-400 border-emerald-400/30 bg-emerald-500/5" : "text-violet-400 border-violet-400/30 bg-violet-500/5";
+              const levelColor = row.level === "部分级" ? "text-primary border-primary/30 bg-primary/5" : row.level === "单元级" ? "text-emerald-400 border-emerald-400/30 bg-emerald-500/5" : "text-violet-400 border-violet-400/30 bg-violet-500/5";
               return (
                 <div key={row.id} className="glass-panel p-4 flex flex-col gap-2.5">
                   <div className="flex items-center gap-2 flex-wrap">

@@ -42,7 +42,7 @@ const DISCIPLINE_INSTRUCTIONS: Record<DisciplineId, string> = {
 
 // ─── Shared hierarchy / skeleton builders ─────────────────────────────────────
 //
-// 每个节点（展区/单元/子分区）均向子 Agent 提供两份大纲作为输入：
+// 每个节点（部分/单元/组）均向子 Agent 提供两份大纲作为输入：
 //   · contentOutline = 内容大纲（展示内容与叙事要点）
 //   · content        = 布展大纲（布展、陈列与空间形式要求）
 // 子 Agent 必须逐节点对应并落实这两份大纲。
@@ -50,8 +50,8 @@ const DISCIPLINE_INSTRUCTIONS: Record<DisciplineId, string> = {
 type SpConfigFormatter = (areaId: string, unitId: string, spId: string) => string;
 
 interface HierarchyOptions {
-  showExhibits?: boolean;          // master_design / 通用规程在展区级展示 ★重点展项
-  spConfig?: SpConfigFormatter;    // 子分区级专项配置行（展品/展立面/平面/灯光/多媒体）
+  showExhibits?: boolean;          // master_design / 通用规程在部分级展示 ★重点展项
+  spConfig?: SpConfigFormatter;    // 组级专项配置行（展品/展立面/平面/灯光/多媒体）
 }
 
 // 渲染单个节点的「内容大纲 / 布展大纲」输入块
@@ -109,7 +109,7 @@ export function buildHierarchyText(
         return `      · [${sp.id}]"${sp.title}"${spSizeStr}${spStyleStr}${cfgStr}${nodeOutlineBlock(sp, "        ", 120)}`;
       }).join("\n");
 
-      // 单元未细分子分区时，该单元视同子分区：专项配置注入到单元行（id=单元 id）。
+      // 单元未细分组时，该单元视同组：专项配置注入到单元行（id=单元 id）。
       const unitCfgStr = realSps.length === 0 && opts.spConfig
         ? opts.spConfig(area.id, unit.id, unit.id)
         : "";
@@ -117,7 +117,7 @@ export function buildHierarchyText(
       return `    ▸ [${unit.id}]"${unit.title}"${unitSizeStr}${unitStyleStr}${unitCfgStr}${nodeOutlineBlock(unit, "      ", 150)}${spLines ? "\n" + spLines : ""}`;
     }).join("\n");
 
-    return `  【展区 ${area.id}】"${area.title}" 整体风格:${area.style}
+    return `  【部分 ${area.id}】"${area.title}" 整体风格:${area.style}
   条件参数: ${contextLine || "无特殊参数"}${nodeOutlineBlock(area, "  ", 200)}
 ${exhibitLines ? exhibitLines + "\n" : ""}${unitLines}`;
   }).join("\n\n");
@@ -142,7 +142,7 @@ function totalAreaLineOf(areaConfig?: AreaSizeConfig): string {
 
 // 内容/布展大纲对应要求 — 注入到每个子 Agent 提示词，强约束逐节点落实
 const OUTLINE_CONTRACT = `【内容大纲 / 布展大纲 对应要求（强约束）】
-上述每个展区/单元/子分区均附「内容大纲」（展示内容与叙事要点）与「布展大纲」（布展、陈列与空间形式要求）。你的专项设计必须逐一对应、落实到每个节点的内容大纲与布展大纲，做到：内容不偏离、布展形式不冲突、层级一一对应、不遗漏任何节点。`;
+上述每个部分/单元/组均附「内容大纲」（展示内容与叙事要点）与「布展大纲」（布展、陈列与空间形式要求）。你的专项设计必须逐一对应、落实到每个节点的内容大纲与布展大纲，做到：内容不偏离、布展形式不冲突、层级一一对应、不遗漏任何节点。`;
 
 // ─── Specialized prompt for master_design ─────────────────────────────────────
 
@@ -161,7 +161,7 @@ function buildMasterDesignPrompt(
   const jsonSkeleton  = buildJsonSkeleton(curationData);
   const totalAreaLine = totalAreaLineOf(areaConfig);
 
-  return `你是一位资深展馆主案设计师，为展馆"${name}"制定各展区/单元/子分区的空间设计方案文字描述。
+  return `你是一位资深展馆主案设计师，为展馆"${name}"制定各部分/单元/组的空间设计方案文字描述。
 
 【展馆信息】
 名称：${name} | 主题：${theme} | 定位：${positioning}
@@ -175,9 +175,9 @@ ${OUTLINE_CONTRACT}
 你的输出将直接作为效果图生成提示词的「空间设计部分」，须综合运用以上所有输入维度（建筑条件、面积分配、布展形态、风格调性、策展内容），为每个层级撰写可视化、参数化的空间设计描述。
 
 【各层级输出要求】
-- 展区 content（≥300字）：完整描述整体空间布局逻辑与动线组织方式、主材料体系（含品名、规格、工艺）、净高/开间尺寸、天花/地面/隔断界面处理、主要功能分区关系、整体光环境基调与特色氛围节点；描述应连贯成段，可直接作为空间效果图提示词使用
+- 部分 content（≥300字）：完整描述整体空间布局逻辑与动线组织方式、主材料体系（含品名、规格、工艺）、净高/开间尺寸、天花/地面/隔断界面处理、主要功能分区关系、整体光环境基调与特色氛围节点；描述应连贯成段，可直接作为空间效果图提示词使用
 - 单元 content（≥150字）：描述该单元的空间形式特征、材质界面、陈设与展具构成方式、局部光环境、与相邻单元的关系及过渡方式
-- 子分区 content（≥100字）：聚焦于微空间造型特征、材质细节、光环境描述，以及该分区在整体叙事序列中的空间角色
+- 组 content（≥100字）：聚焦于微空间造型特征、材质细节、光环境描述，以及该分区在整体叙事序列中的空间角色
 
 【输出规范】
 - 只返回JSON，不加任何解释或Markdown代码块
@@ -211,10 +211,10 @@ function buildExhibitDesignPrompt(
   const totalAreaLine = totalAreaLineOf(areaConfig);
   const materialsText = formatMaterialsForPrompt(exhibitConfig?.materials);
   const materialsBlock = materialsText
-    ? `\n【用户上传的展品展项清单 / 参考资料（须优先采纳并落实到对应展区/单元/子分区）】\n${materialsText}\n`
+    ? `\n【用户上传的展品展项清单 / 参考资料（须优先采纳并落实到对应部分/单元/组）】\n${materialsText}\n`
     : "";
 
-  return `你是一位顶级博物馆展品展项陈列设计师，为展馆"${name}"制定各展区/单元/子分区的展品陈列方案与展柜设计说明。
+  return `你是一位顶级博物馆展品展项陈列设计师，为展馆"${name}"制定各部分/单元/组的展品陈列方案与展柜设计说明。
 
 【展馆信息】
 名称：${name} | 主题：${theme} | 定位：${positioning}
@@ -228,9 +228,9 @@ ${OUTLINE_CONTRACT}
 你的输出将直接作为效果图生成提示词的「展品展项部分」，须综合运用以上所有输入维度（用户选定的陈列方式、展品类型、展柜载体、氛围情绪、照明方案、多媒体介入），为每个层级撰写专业、可视化的展品陈列设计方案。
 
 【各层级输出要求】
-- 展区 content（≥200字）：整体展品陈列方案，包含主要展品类别与组合关系、核心陈列语法、展柜布局与视线节奏、整体氛围调性与灯光基调；须以"可视化描述"方式输出，适合用于效果图生成
+- 部分 content（≥200字）：整体展品陈列方案，包含主要展品类别与组合关系、核心陈列语法、展柜布局与视线节奏、整体氛围调性与灯光基调；须以"可视化描述"方式输出，适合用于效果图生成
 - 单元 content（≥150字）：该单元的展品组合与展柜设计，包含展柜类型/尺寸规格、重点展品陈列方式、展台底座材质与高度、局部照明与氛围营造、多媒体装置（如有）的形式说明
-- 子分区 content（≥100字）：依据用户选定的展品展项配置，描述该分区的展柜具体形式、展品摆放细节、灯光处理方式及多媒体介入手段；措辞须具体可视化，含材质名称、尺寸参数与色调描述
+- 组 content（≥100字）：依据用户选定的展品展项配置，描述该分区的展柜具体形式、展品摆放细节、灯光处理方式及多媒体介入手段；措辞须具体可视化，含材质名称、尺寸参数与色调描述
 
 【输出规范】
 - 只返回JSON，不加任何解释或Markdown代码块
@@ -264,10 +264,10 @@ function buildWallDesignPrompt(
   const totalAreaLine = totalAreaLineOf(areaConfig);
   const materialsText = formatMaterialsForPrompt(wallConfig?.materials);
   const materialsBlock = materialsText
-    ? `\n【用户上传的展立面参考资料 / 材质样册（须优先采纳并落实到对应展区/单元/子分区）】\n${materialsText}\n`
+    ? `\n【用户上传的展立面参考资料 / 材质样册（须优先采纳并落实到对应部分/单元/组）】\n${materialsText}\n`
     : "";
 
-  return `你是一位顶级博物馆展立面（展墙）设计师，为展馆"${name}"制定各展区/单元/子分区的展墙材质、造型与版式设计方案。
+  return `你是一位顶级博物馆展立面（展墙）设计师，为展馆"${name}"制定各部分/单元/组的展墙材质、造型与版式设计方案。
 
 【展馆信息】
 名称：${name} | 主题：${theme} | 定位：${positioning}
@@ -281,9 +281,9 @@ ${OUTLINE_CONTRACT}
 你的输出将直接作为效果图生成提示词的「展立面部分」，须综合运用以上所有输入维度（用户选定的造型结构、主材质、辅材肌理、层次版式、灯光整合、氛围情绪），为每个层级撰写专业、可视化的展墙设计方案。
 
 【各层级输出要求】
-- 展区 content（≥200字）：整体展立面设计方案，包含主材料体系（品名、颜色、规格、工艺参数）、造型语言与模数关系、版式分区逻辑、灯光基调与特色造型墙设计；须以"可视化描述"方式输出，适合用于效果图生成
+- 部分 content（≥200字）：整体展立面设计方案，包含主材料体系（品名、颜色、规格、工艺参数）、造型语言与模数关系、版式分区逻辑、灯光基调与特色造型墙设计；须以"可视化描述"方式输出，适合用于效果图生成
 - 单元 content（≥150字）：该单元的展墙设计，包含墙面材质组合与收边细节、版式层次构成方式、嵌入展品/屏幕的处理方式、局部灯光与氛围营造
-- 子分区 content（≥100字）：依据用户选定的展立面配置，描述该分区展墙的造型结构、材质细节、版式处理与灯光方案；措辞须具体可视化，含材质名称、尺寸参数与色调描述
+- 组 content（≥100字）：依据用户选定的展立面配置，描述该分区展墙的造型结构、材质细节、版式处理与灯光方案；措辞须具体可视化，含材质名称、尺寸参数与色调描述
 
 【输出规范】
 - 只返回JSON，不加任何解释或Markdown代码块
@@ -317,10 +317,10 @@ function buildLightingDesignPrompt(
   const totalAreaLine = totalAreaLineOf(areaConfig);
   const materialsText = formatMaterialsForPrompt(lightingConfig?.materials);
   const materialsBlock = materialsText
-    ? `\n【用户上传的灯光 / 点位 / 照明参考资料（须优先采纳并落实到对应展区/单元/子分区）】\n${materialsText}\n`
+    ? `\n【用户上传的灯光 / 点位 / 照明参考资料（须优先采纳并落实到对应部分/单元/组）】\n${materialsText}\n`
     : "";
 
-  return `你是一位顶级博物馆展馆灯光照明设计师，为展馆"${name}"制定各展区/单元/子分区的专业照明方案。
+  return `你是一位顶级博物馆展馆灯光照明设计师，为展馆"${name}"制定各部分/单元/组的专业照明方案。
 
 【展馆信息】
 名称：${name} | 主题：${theme} | 定位：${positioning}
@@ -334,9 +334,9 @@ ${OUTLINE_CONTRACT}
 你的输出将直接作为效果图生成提示词的「灯光照明部分」，须综合运用以上所有输入维度（用户选定的环境光层次、重点照明方式、氛围光手法、灯具形态、色温显色品质、特殊照明技法、氛围情绪），为每个层级撰写专业、可视化的照明设计方案。
 
 【各层级输出要求】
-- 展区 content（≥200字）：整体照明设计方案，包含环境照度（lux参数）与色温（K参数）体系、重点照明方式（射灯角度/光束角/显色指数Ra）、氛围光手法（灯带/灯槽/特效光）、灯具类型与安装方式、特殊场景照明描述；须以"可视化描述"方式输出，适合用于效果图生成
+- 部分 content（≥200字）：整体照明设计方案，包含环境照度（lux参数）与色温（K参数）体系、重点照明方式（射灯角度/光束角/显色指数Ra）、氛围光手法（灯带/灯槽/特效光）、灯具类型与安装方式、特殊场景照明描述；须以"可视化描述"方式输出，适合用于效果图生成
 - 单元 content（≥150字）：该单元的照明设计，包含照度层次分配、重点展品照明处理、灯具安装细节、色温一致性控制、局部特殊效果照明描述
-- 子分区 content（≥100字）：依据用户选定的灯光照明配置，描述该分区的具体照度参数、灯具型号类型、光束角度、色温显色参数及特殊照明技法；措辞须具体可视化，含lux数值、色温K值与Ra显色指数
+- 组 content（≥100字）：依据用户选定的灯光照明配置，描述该分区的具体照度参数、灯具型号类型、光束角度、色温显色参数及特殊照明技法；措辞须具体可视化，含lux数值、色温K值与Ra显色指数
 
 【输出规范】
 - 只返回JSON，不加任何解释或Markdown代码块
@@ -370,10 +370,10 @@ function buildMultimediaDesignPrompt(
   const totalAreaLine = totalAreaLineOf(areaConfig);
   const materialsText = formatMaterialsForPrompt(multimediaConfig?.materials);
   const materialsBlock = materialsText
-    ? `\n【用户上传的多媒体 / 技术 / 设备参考资料（须优先采纳并落实到对应展区/单元/子分区）】\n${materialsText}\n`
+    ? `\n【用户上传的多媒体 / 技术 / 设备参考资料（须优先采纳并落实到对应部分/单元/组）】\n${materialsText}\n`
     : "";
 
-  return `你是一位顶级博物馆多媒体互动展项设计师，为展馆"${name}"制定各展区/单元/子分区的多媒体展项系统设计方案。
+  return `你是一位顶级博物馆多媒体互动展项设计师，为展馆"${name}"制定各部分/单元/组的多媒体展项系统设计方案。
 
 【展馆信息】
 名称：${name} | 主题：${theme} | 定位：${positioning}
@@ -387,9 +387,9 @@ ${OUTLINE_CONTRACT}
 你的输出将直接作为效果图生成提示词的「多媒体展项部分」，须综合运用以上所有输入维度（用户选定的影像显示载体、投影互动类型、沉浸空间形式、XR虚拟现实方式、AI智能交互、机械装置类型、氛围情绪），为每个层级撰写专业、可视化的多媒体展项系统设计方案。
 
 【各层级输出要求】
-- 展区 content（≥200字）：整体多媒体展项系统方案，包含主要展项类型选择逻辑、技术集成方式、空间叙事配合关系、互动流线设计、核心技术规格参数（屏幕尺寸/分辨率/投影流明/追踪精度）、氛围整体基调；须以"可视化描述"方式输出，适合用于效果图生成
+- 部分 content（≥200字）：整体多媒体展项系统方案，包含主要展项类型选择逻辑、技术集成方式、空间叙事配合关系、互动流线设计、核心技术规格参数（屏幕尺寸/分辨率/投影流明/追踪精度）、氛围整体基调；须以"可视化描述"方式输出，适合用于效果图生成
 - 单元 content（≥150字）：该单元的多媒体展项设计，包含具体展项类型与安装方式、交互逻辑流程、技术规格说明、与相邻单元的联动关系、内容更新维护考虑
-- 子分区 content（≥100字）：依据用户选定的多媒体展项配置，描述该分区的具体展项形式、技术实现方式、交互体验描述、设备布局与观众体验流程；措辞须具体可视化，含设备规格、交互方式与体验氛围描述
+- 组 content（≥100字）：依据用户选定的多媒体展项配置，描述该分区的具体展项形式、技术实现方式、交互体验描述、设备布局与观众体验流程；措辞须具体可视化，含设备规格、交互方式与体验氛围描述
 
 【输出规范】
 - 只返回JSON，不加任何解释或Markdown代码块
@@ -422,12 +422,12 @@ ${hierarchyText}
 ${OUTLINE_CONTRACT}
 
 【你的专项设计任务】
-针对上述每个展区、每个展示单元、每个三级子分区，分别提供详细的「${DISCIPLINE_INSTRUCTIONS[disciplineId]}」
+针对上述每个部分、每个展示单元、每个三级组，分别提供详细的「${DISCIPLINE_INSTRUCTIONS[disciplineId]}」
 
 【输出规范】
-- 展区 content：不少于200字，须包含具体技术参数、材料名称或数值尺寸
+- 部分 content：不少于200字，须包含具体技术参数、材料名称或数值尺寸
 - 单元 content：不少于150字，描述该单元的专项设计方案
-- 子分区 content：不少于100字，落地描述该分区的设计细节
+- 组 content：不少于100字，落地描述该分区的设计细节
 - 只返回JSON，不加任何解释或Markdown代码块
 
 【JSON结构（严格照此格式）】
@@ -442,7 +442,7 @@ function buildMockAreas(curationData: CurationData, label: string): Record<strin
       const subPartitions: Record<string, SpaceNodeOutput> = {};
       for (const sp of (unit.subPartitions ?? [])) {
         subPartitions[sp.id] = {
-          content: `${label}设计（${sp.title}）：该子分区的${label}专项说明，涵盖材质选型、尺寸参数、工艺节点与视觉效果定义，确保与"${sp.style}"风格设定高度吻合。`,
+          content: `${label}设计（${sp.title}）：该组的${label}专项说明，涵盖材质选型、尺寸参数、工艺节点与视觉效果定义，确保与"${sp.style}"风格设定高度吻合。`,
         };
       }
       units[unit.id] = {
@@ -451,7 +451,7 @@ function buildMockAreas(curationData: CurationData, label: string): Record<strin
       };
     }
     result[area.id] = {
-      content: `${label}设计（${area.title}）：该展区${label}总体方案，以"${area.style}"为核心风格语言，从宏观流线到细节节点进行系统性设计，确保空间氛围与展示主题高度统一、技术实施路径清晰可落地。`,
+      content: `${label}设计（${area.title}）：该部分${label}总体方案，以"${area.style}"为核心风格语言，从宏观流线到细节节点进行系统性设计，确保空间氛围与展示主题高度统一、技术实施路径清晰可落地。`,
       units,
     };
   }
@@ -529,7 +529,7 @@ export async function runSpaceSubAgent(
 
     // Global「整体风格细节描述」— overall aesthetic preference applied across every level
     const styleNote = globalStyleDesc?.trim()
-      ? `【整体风格细节描述（全局设计偏好，须贯穿所有展区/单元/子分区）】\n${globalStyleDesc.trim()}\n\n`
+      ? `【整体风格细节描述（全局设计偏好，须贯穿所有部分/单元/组）】\n${globalStyleDesc.trim()}\n\n`
       : "";
     const finalUserPrompt = styleNote + userPrompt;
     const onToken      = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;

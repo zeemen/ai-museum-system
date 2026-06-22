@@ -1,8 +1,8 @@
 // Client-safe — no server imports
 //
-// 展区智能风格匹配 · 数据层
+// 部分智能风格匹配 · 数据层
 // 蓝本：01-展馆策划/aigc_zone_smart_style_matcher.html
-// 两级分类：① 展区类型（11 大类）→ ② 主题分类（100+ 子类型），每个子类型自带
+// 两级分类：① 部分类型（11 大类）→ ② 主题分类（100+ 子类型），每个子类型自带
 // 8 维风格预设（艺术风格 / 文化 / 情绪 / 时代 / 材质 / 色彩 / 叙事 / 场景）与内容关键词；
 // 配合内容感知增强库，可生成「通用风格 + 内容专属」两段式中英双语 AIGC 提示词。
 
@@ -146,7 +146,7 @@ export const STYLE_ATTR_LIB: Record<StyleAttrKey, StyleOption[]> = {
   ],
 };
 
-// ─── 两级分类库（展区类型 → 主题分类）──────────────────────────────────────────
+// ─── 两级分类库（部分类型 → 主题分类）──────────────────────────────────────────
 // subtype.attrs 顺序固定为 [art,culture,emotion,era,material,color,narrative,scene]
 // subtype.kw 为「中文关键词|english keywords」，用于内容专属增强
 export interface StyleSubtype {
@@ -351,7 +351,7 @@ export const STYLE_CATEGORIES: StyleCategory[] = [
 ];
 
 // ─── 内容感知增强库 ────────────────────────────────────────────────────────────
-// 检测展区布展内容中的关键词，自动补充对应的英文场景元素描述。
+// 检测部分布展内容中的关键词，自动补充对应的英文场景元素描述。
 export interface ContentEnhancer {
   keywords: string[];
   add: string;

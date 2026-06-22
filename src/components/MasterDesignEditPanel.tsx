@@ -85,7 +85,7 @@ export default function MasterDesignEditPanel({
           <span>空间总体设计方案 — 可直接编辑，作为效果图提示词的【空间设计部分】</span>
         </div>
         <span className="text-[11px] text-gray-600">
-          {filledAreas}/{curationAreas.length} 展区已生成
+          {filledAreas}/{curationAreas.length} 部分已生成
         </span>
       </div>
 
@@ -128,7 +128,7 @@ export default function MasterDesignEditPanel({
                   {/* Area content textarea */}
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">展区空间设计方案</span>
+                      <span className="text-[11px] font-semibold text-gray-500 uppercase tracking-wide">部分空间设计方案</span>
                       <span className="text-[10px] text-gray-700">{areaOut.content.length} 字</span>
                     </div>
                     <textarea
@@ -219,17 +219,17 @@ export default function MasterDesignEditPanel({
 
                                   {isSpOpen && (
                                     <div className="flex flex-col gap-1">
-                                      {/* 内容大纲 / 布展大纲 — 子分区输入依据 */}
+                                      {/* 内容大纲 / 布展大纲 — 组输入依据 */}
                                       <NodeOutlineRef contentOutline={sp.contentOutline} content={sp.content} />
                                       <div className="flex items-center justify-between">
-                                        <span className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide">子分区设计</span>
+                                        <span className="text-[10px] font-semibold text-gray-700 uppercase tracking-wide">组设计</span>
                                         <span className="text-[10px] text-gray-700">{spOut.content.length} 字</span>
                                       </div>
                                       <textarea
                                         rows={2}
                                         value={spOut.content}
                                         onChange={e => setSpContent(area.id, unit.id, sp.id, e.target.value)}
-                                        placeholder="子分区空间设计细节..."
+                                        placeholder="组空间设计细节..."
                                         className="w-full px-2 py-1.5 text-[11px] rounded bg-black/30 border border-white/6 text-white placeholder-gray-700 focus:outline-none focus:border-primary/30 resize-none leading-relaxed"
                                       />
                                     </div>

@@ -33,8 +33,8 @@ export async function POST(req: NextRequest) {
     // Generic placeholder areas — will be replaced when curation agent runs
     const areas: Project["areas"] = [
       { id: "area_1", title: "序厅", theme: "空间序言与世界观定位", content: "待策划大纲生成后填充。" },
-      { id: "area_2", title: "第一展区", theme: "展示大纲 1", content: "待策划大纲生成后填充。" },
-      { id: "area_3", title: "第二展区", theme: "展示大纲 2", content: "待策划大纲生成后填充。" },
+      { id: "area_2", title: "第一部分", theme: "展示大纲 1", content: "待策划大纲生成后填充。" },
+      { id: "area_3", title: "第二部分", theme: "展示大纲 2", content: "待策划大纲生成后填充。" },
       { id: "area_4", title: "尾厅", theme: "总结回甘与情感升华", content: "待策划大纲生成后填充。" },
     ];
 

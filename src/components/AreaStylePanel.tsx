@@ -56,9 +56,9 @@ export default function AreaStylePanel({ curationData, onSave, saving = false }:
             ? <ChevronDown className="h-3.5 w-3.5 text-gray-500 group-hover:text-gray-300 flex-shrink-0" />
             : <ChevronUp className="h-3.5 w-3.5 text-gray-500 group-hover:text-gray-300 flex-shrink-0" />}
           <div>
-            <h4 className="text-base font-bold text-white">各展区布展风格</h4>
+            <h4 className="text-base font-bold text-white">各部分布展风格</h4>
             <p className="text-[12px] text-gray-500 mt-0.5">
-              {configuredCount > 0 ? `已设定 ${configuredCount}/${areas.length} 个展区风格` : "为每个展区/单元/子分区直接输入空间风格描述（留空则沿用上一级）"}
+              {configuredCount > 0 ? `已设定 ${configuredCount}/${areas.length} 个部分风格` : "为每个部分/单元/组直接输入空间风格描述（留空则沿用上一级）"}
             </p>
           </div>
         </button>
@@ -101,13 +101,13 @@ export default function AreaStylePanel({ curationData, onSave, saving = false }:
                   <div className="px-3 pb-3 pt-2.5 border-t border-white/5 flex flex-col gap-3">
                     {/* Area style */}
                     <div>
-                      <label className="text-xs text-gray-500 block mb-1">展区空间风格</label>
+                      <label className="text-xs text-gray-500 block mb-1">部分空间风格</label>
                       <textarea
                         rows={2}
                         value={area.style}
                         onChange={(e) => setAreaStyle(aIdx, e.target.value)}
                         className={ta}
-                        placeholder="直接输入该展区的空间风格描述"
+                        placeholder="直接输入该部分的空间风格描述"
                       />
                     </div>
 
@@ -144,7 +144,7 @@ export default function AreaStylePanel({ curationData, onSave, saving = false }:
                                   value={unit.style}
                                   onChange={(e) => setUnitStyle(aIdx, uIdx, e.target.value)}
                                   className={ta}
-                                  placeholder="空间风格（可留空沿用展区）"
+                                  placeholder="空间风格（可留空沿用部分）"
                                 />
                               </div>
 

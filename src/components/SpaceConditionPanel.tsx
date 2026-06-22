@@ -149,16 +149,16 @@ export default function SpaceConditionPanel({
         className="w-full flex items-center gap-2 px-4 py-3 bg-white/3 hover:bg-white/5 transition-all text-left"
       >
         {collapsed ? <ChevronRight className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
-        <span className="text-sm font-bold text-white flex-1">各展区布展形态与观众动线</span>
+        <span className="text-sm font-bold text-white flex-1">各部分布展形态与观众动线</span>
         <span className="text-[11px] text-gray-500 mr-2">
-          {totalSelected > 0 ? `已设定 ${totalSelected} 项条件` : "为每个展区设定布局形态与动线"}
+          {totalSelected > 0 ? `已设定 ${totalSelected} 项条件` : "为每个部分设定布局形态与动线"}
         </span>
       </button>
 
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[11px] text-gray-500">
-            为每个展区设定布展形态（布局类型）与观众动线（流线组织），选项将自动注入 AI 设计提示词。
+            为每个部分设定布展形态（布局类型）与观众动线（流线组织），选项将自动注入 AI 设计提示词。
           </p>
 
           {/* Area list */}
@@ -202,7 +202,7 @@ export default function SpaceConditionPanel({
                   {isOpen && (
                     <div className="px-4 pb-4 pt-3 flex flex-col gap-4 border-t border-white/5">
                       <ConditionGroup
-                        title="C1 展区布展形态（布局类型 · 含平面形态）"
+                        title="C1 部分布展形态（布局类型 · 含平面形态）"
                         maxSelect={3}
                         options={C1_OPTIONS}
                         selected={cond.c1}

@@ -21,24 +21,24 @@ import { MULTIMEDIA_GROUPS, buildDefaultMultimediaDesignConfig } from "./multime
 import { CEILING_GROUPS, buildDefaultCeilingDesignConfig } from "./ceilingDesignOptions";
 
 // 04 展示设计各子 Agent 的「AI 智能匹配」统一实现：综合前序输出（布展大纲 /
-// 展示空间条件 / 展区风格设定）与用户上传资料，为每个有效子分区（单元未细分则按
+// 展示空间条件 / 部分风格设定）与用户上传资料，为每个有效组（单元未细分则按
 // 单元整体）自动匹配菜单库配置参数，供用户复核 / 微调。
 
-// 各子 Agent 配置结构：areas → units →（子分区级）subPartitions / （单元级）字段本身。
-// 节点字段各异且粒度不一（单元级学科 unit 值即为配置本身，子分区级 unit 值含
+// 各子 Agent 配置结构：areas → units →（组级）subPartitions / （单元级）字段本身。
+// 节点字段各异且粒度不一（单元级学科 unit 值即为配置本身，组级 unit 值含
 // subPartitions 子表），故内层用 unknown 以兼容全部具体 Config 类型，写入时按粒度收窄。
 interface DesignConfig {
   areas: Record<string, { units: Record<string, unknown> }>;
   materials?: UploadedMaterial[];
 }
 
-// 子分区级 unit 节点形状（写入子分区匹配结果时使用）。
+// 组级 unit 节点形状（写入组匹配结果时使用）。
 type MatchValues = Record<string, string[] | string>;
 interface SubPartitionUnitNode {
   subPartitions: Record<string, MatchValues>;
 }
 
-// 匹配粒度：默认按子分区；顶部设计等「只划分到单元」的学科按单元。
+// 匹配粒度：默认按组；顶部设计等「只划分到单元」的学科按单元。
 type MatchGranularity = "subpartition" | "unit";
 
 interface MatchDescriptor {
@@ -51,7 +51,7 @@ interface MatchDescriptor {
   guidance?: string;     // 该学科专属设计准则，追加到系统提示词（仅本学科生效，不污染其它学科）
 }
 
-// 顶部（天花）设计准则——移植自「展区顶部设计师」skill 的黄金律与匹配逻辑。
+// 顶部（天花）设计准则——移植自「部分顶部设计师」skill 的黄金律与匹配逻辑。
 const CEILING_GUIDANCE = `【顶部设计准则（第五立面）】
 - 顶·墙·地三选一做主角：若墙/展品/地面已够丰富，顶部应"消失"（平整石膏板/裸顶涂黑）；空间偏简洁时顶部才挺身成主角（异形/灯线网格/藻井/全 LED 屏）。永远只 1 个绝对焦点，不堆砌。
 - 层高是硬约束（务必尊重单元净空层高 ceilingH）：<3m 别选藻井/满吊跌级（压抑）；3–4.5m 仅平顶+灯槽+局部跌级；4.5–6m 可跌级/折面/拱形/简化藻井；>6m 才放完整穹顶/大装置/完整传统藻井。层高不足用浅色+灯槽反光、格栅不做满来"撑"。
@@ -125,7 +125,7 @@ async function runDesignAutoMatch(
   const theme       = curationData.theme ?? "";
   const positioning = curationData.positioning ?? "";
   const isUnitLevel = descriptor.granularity === "unit";
-  const nodeWord    = isUnitLevel ? "单元" : "子分区";
+  const nodeWord    = isUnitLevel ? "单元" : "组";
   const hierarchyText = buildHierarchyText(curationData, areaConfig, spaceCondition, archCondition, styleDescConfig);
   const skeleton    = isUnitLevel
     ? buildUnitMatchSkeleton(curationData, descriptor.groups)
@@ -144,9 +144,9 @@ async function runDesignAutoMatch(
     .join("、");
 
   const unitNote = isUnitLevel
-    ? `（注意：本学科「只划分到单元」，每个单元给出一套配置，单元下各子分区共享，以保持空间整体连贯）`
+    ? `（注意：本学科「只划分到单元」，每个单元给出一套配置，单元下各组共享，以保持空间整体连贯）`
     : "";
-  const systemPrompt = `你是一位顶级博物馆${descriptor.roleLabel}策划专家。你的任务是：依据每个展区/单元/子分区的内容大纲、布展大纲、展示空间条件与展区风格设定，并结合用户上传的资料，从给定的菜单库中为每个${nodeWord}挑选最合适的配置参数（仅返回选项 id）${unitNote}。只返回标准 JSON，不加任何解释或 Markdown 代码块。${descriptor.guidance ? "\n\n" + descriptor.guidance : ""}`;
+  const systemPrompt = `你是一位顶级博物馆${descriptor.roleLabel}策划专家。你的任务是：依据每个部分/单元/组的内容大纲、布展大纲、展示空间条件与部分风格设定，并结合用户上传的资料，从给定的菜单库中为每个${nodeWord}挑选最合适的配置参数（仅返回选项 id）${unitNote}。只返回标准 JSON，不加任何解释或 Markdown 代码块。${descriptor.guidance ? "\n\n" + descriptor.guidance : ""}`;
 
   const userPrompt = `【展馆信息】
 名称：${name} | 主题：${theme} | 定位：${positioning}
@@ -158,11 +158,11 @@ ${hierarchyText}
 ${libraryText}
 
 【匹配规则】
-- 为「JSON 骨架」中出现的每一个${nodeWord}匹配配置：${ruleLine}。${isUnitLevel ? "本学科按单元统一配置，单元下各子分区共享同一套，请综合该单元各子分区内容给出最连贯的选择。" : ""}
-- 选择须紧扣该节点的内容大纲与布展大纲，并与展区风格调性、空间条件协调；优先采纳上传资料中的诉求。
+- 为「JSON 骨架」中出现的每一个${nodeWord}匹配配置：${ruleLine}。${isUnitLevel ? "本学科按单元统一配置，单元下各组共享同一套，请综合该单元各组内容给出最连贯的选择。" : ""}
+- 选择须紧扣该节点的内容大纲与布展大纲，并与部分风格调性、空间条件协调；优先采纳上传资料中的诉求。
 - 数组元素只能是上面菜单库中的选项 id（如 "${descriptor.groups[0]?.options[0]?.id ?? "ID-1"}"），不得自造 id；超出数量上限的请取最契合的若干项。
 - custom 字段填写该${nodeWord}需特别说明、但菜单未覆盖的设定需求（可为空字符串）。
-- 不要遗漏任何${nodeWord}，严格使用骨架中的 areaId / unitId${isUnitLevel ? "" : " / 子分区 id"} 作为键。
+- 不要遗漏任何${nodeWord}，严格使用骨架中的 areaId / unitId${isUnitLevel ? "" : " / 组 id"} 作为键。
 
 【输出规范】只返回 JSON，结构严格如下（值替换为实际选择）：
 ${skeleton}`;
@@ -206,7 +206,7 @@ ${skeleton}`;
   for (const area of curationData.areas ?? []) {
     for (const unit of area.units ?? []) {
       if (isUnitLevel) {
-        // 单元级：整套写在单元节点上，单元下各子分区共享。
+        // 单元级：整套写在单元节点上，单元下各组共享。
         const raw = parsed?.areas?.[area.id]?.units?.[unit.id];
         if (raw) {
           config.areas[area.id].units[unit.id] = sanitizeMatchNode(raw, descriptor.groups);

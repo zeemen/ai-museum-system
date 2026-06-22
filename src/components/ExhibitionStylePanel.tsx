@@ -18,7 +18,7 @@ interface ExhibitionStylePanelProps {
   saving?: boolean;
 }
 
-// 汇总展区布展内容文本，供内容感知增强识别关键词。
+// 汇总部分布展内容文本，供内容感知增强识别关键词。
 function zoneContentText(area: CurationArea): string {
   const units = area?.units ?? [];
   const unitText = units
@@ -153,7 +153,7 @@ function ZoneCard({
   const subtype = findSubtype(zone.category, zone.subtype);
   const contentText = zoneContentText(area);
 
-  // 切换展区类型：清空主题分类与 8 维。
+  // 切换部分类型：清空主题分类与 8 维。
   const setCategory = (value: string) => {
     onChangeZone({ ...zone, category: value, subtype: "", attrs: {}, overrides: [] });
   };
@@ -210,10 +210,10 @@ function ZoneCard({
 
       {isOpen && (
         <div className="px-4 pb-4 pt-3 flex flex-col gap-4 border-t border-white/5">
-          {/* Base settings：展区类型 → 主题分类 */}
+          {/* Base settings：部分类型 → 主题分类 */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] text-gray-500">展区类型 *</label>
+              <label className="text-[10px] text-gray-500">部分类型 *</label>
               <Select value={zone.category} onChange={setCategory} withEmpty>
                 {STYLE_CATEGORIES.map((c) => (
                   <option key={c.id} value={c.id}>{c.cn}（{c.subtypes.length}）</option>
@@ -253,7 +253,7 @@ function ZoneCard({
             <PromptBlock label="English Prompt · 2-Part" text={prompt.en} />
             <PromptBlock label="负向词" text={NEGATIVE_PROMPT} danger badge="必加" />
             <p className="text-[10px] text-gray-500 leading-relaxed">
-              「通用风格」由 8 维属性合成，「内容专属」基于本展区布展内容自动识别场景元素增强。
+              「通用风格」由 8 维属性合成，「内容专属」基于本部分布展内容自动识别场景元素增强。
             </p>
           </div>
         </div>
@@ -285,9 +285,9 @@ export default function ExhibitionStylePanel({
         className="w-full flex items-center gap-2 px-4 py-3 bg-white/3 hover:bg-white/5 transition-all text-left"
       >
         {collapsed ? <ChevronRight className="h-4 w-4 text-gray-500" /> : <ChevronDown className="h-4 w-4 text-gray-500" />}
-        <span className="text-sm font-bold text-white flex-1">各展区智能风格匹配（11 大类 · 100+ 主题 · 内容感知）</span>
+        <span className="text-sm font-bold text-white flex-1">各部分智能风格匹配（11 大类 · 100+ 主题 · 内容感知）</span>
         <span className="text-[11px] text-gray-500 mr-2">
-          {configuredCount > 0 ? `已配置 ${configuredCount}/${areas.length} 展区` : "基于展区类型与主题分类自动匹配 8 维风格"}
+          {configuredCount > 0 ? `已配置 ${configuredCount}/${areas.length} 部分` : "基于部分类型与主题分类自动匹配 8 维风格"}
         </span>
       </button>
 
@@ -295,7 +295,7 @@ export default function ExhibitionStylePanel({
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3 flex-wrap">
             <p className="text-[11px] text-gray-500 flex-1 min-w-[200px]">
-              为每个展区选定展区类型与主题分类，一键智能匹配「艺术风格 / 文化 / 情绪 / 时代 / 材质 / 色彩 / 叙事 / 场景」8 维属性，任一维度可手动覆写；系统结合本展区布展内容生成「通用风格 + 内容专属」两段式中英双语 AIGC 提示词。
+              为每个部分选定部分类型与主题分类，一键智能匹配「艺术风格 / 文化 / 情绪 / 时代 / 材质 / 色彩 / 叙事 / 场景」8 维属性，任一维度可手动覆写；系统结合本部分布展内容生成「通用风格 + 内容专属」两段式中英双语 AIGC 提示词。
             </p>
             <div className="flex items-center gap-1.5">
               <label className="text-[10px] text-gray-500">AIGC 工具</label>

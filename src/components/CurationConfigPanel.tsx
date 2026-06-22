@@ -23,7 +23,7 @@ export interface CurationConfig {
   areaCount: number;
   unitCounts: number[];
   subPartitionCounts: number[][];
-  // true = 不指定展区/单元/子分区数量，由 AI 依据内容自动规划划分
+  // true = 不指定部分/单元/组数量，由 AI 依据内容自动规划划分
   autoStructure?: boolean;
   // 基于客户现有大纲整合优化模式
   useExisting?: boolean;
@@ -206,7 +206,7 @@ export default function CurationConfigPanel({
           </h4>
         </div>
         <p className="text-sm text-gray-500 mb-4 leading-relaxed">
-          点击展馆大类标题展开/收起，勾选其下的子分类即自动归入该大类；再按需选择内容主题。空间美学及展区风格将在后续阶段单独配置。
+          点击展馆大类标题展开/收起，勾选其下的子分类即自动归入该大类；再按需选择内容主题。空间美学及部分风格将在后续阶段单独配置。
         </p>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {Object.entries(VENUES).map(([venue, cfg]) => {
@@ -300,7 +300,7 @@ export default function CurationConfigPanel({
             <span className="text-sm font-bold text-white">基于现有大纲整合优化（可选）</span>
             <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
               {useExisting
-                ? "已启用：客户已有较完整的大纲，AI 将在【保留原展区/单元/子分区划分结构】的前提下，结合项目资料对内容进行整合、补充与优化，而非从零生成。"
+                ? "已启用：客户已有较完整的大纲，AI 将在【保留原部分/单元/组划分结构】的前提下，结合项目资料对内容进行整合、补充与优化，而非从零生成。"
                 : "若客户已完成或接近完成布展大纲，可开启此项：AI 将在保留原结构的基础上整合优化，而不是从头策划。"}
             </p>
           </div>
@@ -357,7 +357,7 @@ export default function CurationConfigPanel({
                 value={existingOutline}
                 onChange={(e) => setExistingOutline(e.target.value)}
                 rows={8}
-                placeholder="在此粘贴客户已有的策展/布展大纲全文（支持直接粘贴 Word、PDF 复制的文本）。AI 将以此为基础进行整合、补充与优化，并保留其展区/单元划分结构。"
+                placeholder="在此粘贴客户已有的策展/布展大纲全文（支持直接粘贴 Word、PDF 复制的文本）。AI 将以此为基础进行整合、补充与优化，并保留其部分/单元划分结构。"
                 className="w-full rounded-lg bg-black/20 border border-white/10 px-3 py-2.5 text-[13px] text-gray-200 leading-relaxed resize-y focus:outline-none focus:border-primary/50 placeholder:text-gray-600"
               />
               <p className="text-[10px] text-gray-500 mt-1">
@@ -404,7 +404,7 @@ export default function CurationConfigPanel({
                 <span>100% 允许较大幅度重组优化</span>
               </div>
               <p className="text-[10px] text-gray-500 mt-1.5 leading-relaxed">
-                注：无论权重高低，AI 都不会对展区、展示单元的划分结构做大的增删，仅在结构骨架不变的前提下调整内容。
+                注：无论权重高低，AI 都不会对部分、展示单元的划分结构做大的增删，仅在结构骨架不变的前提下调整内容。
               </p>
             </div>
           </div>
@@ -417,11 +417,11 @@ export default function CurationConfigPanel({
         {/* Auto-plan toggle */}
         <div className="flex items-start justify-between gap-4 rounded-xl bg-white/2 border border-white/5 p-4">
           <div className="flex-1">
-            <span className="text-sm font-bold text-white">展区 / 单元 / 子分区划分方式</span>
+            <span className="text-sm font-bold text-white">部分 / 单元 / 组划分方式</span>
             <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
               {autoStructure
-                ? "AI 自动规划：不指定数量，由 AI 依据生成的内容大纲与布展大纲内容，自动规划各展区、单元、子分区的数量并匹配内容。"
-                : "手动指定：按下方设定的展区/单元/子分区数量进行划分，生成的内容大纲与布展大纲将匹配到你指定的结构中。"}
+                ? "AI 自动规划：不指定数量，由 AI 依据生成的内容大纲与布展大纲内容，自动规划各部分、单元、组的数量并匹配内容。"
+                : "手动指定：按下方设定的部分/单元/组数量进行划分，生成的内容大纲与布展大纲将匹配到你指定的结构中。"}
             </p>
           </div>
           <button
@@ -446,7 +446,7 @@ export default function CurationConfigPanel({
           <div className="flex items-center gap-2 rounded-lg bg-primary/5 border border-primary/15 px-4 py-3">
             <Sparkles className="h-4 w-4 text-primary flex-shrink-0" />
             <span className="text-[12px] text-gray-300">
-              已启用 <span className="text-primary font-semibold">AI 自动规划</span>：展区、单元、子分区的数量与内容将由 AI 依据策展逻辑自动生成（建议 3-7 个展区，含序厅与尾厅）。
+              已启用 <span className="text-primary font-semibold">AI 自动规划</span>：部分、单元、组的数量与内容将由 AI 依据策展逻辑自动生成（建议 3-7 个部分，含序厅与尾厅）。
             </span>
             {onSaveConfig && (
               <button
@@ -469,7 +469,7 @@ export default function CurationConfigPanel({
         <div>
           <div className="flex items-center justify-between mb-2">
             <label className="text-sm font-bold text-white">
-              拟划分展区数量：
+              拟划分部分数量：
               <span className="text-primary ml-1">{areaCount} 个</span>
             </label>
             {onSaveConfig && (
@@ -477,7 +477,7 @@ export default function CurationConfigPanel({
                 type="button"
                 onClick={handleSaveConfig}
                 disabled={savingConfig}
-                title="保存当前展区/单元/子分区数量设置，下次进入自动恢复"
+                title="保存当前部分/单元/组数量设置，下次进入自动恢复"
                 className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold rounded transition-all disabled:opacity-50 text-gray-300 border border-white/10 hover:bg-white/5 hover:text-white"
               >
                 {savingConfig
@@ -507,9 +507,9 @@ export default function CurationConfigPanel({
           {Array.from({ length: areaCount }, (_, areaIdx) => {
             const chNum = CH_NUMS[areaIdx + 1] ?? String(areaIdx + 1);
             let areaLabel: string;
-            if (areaIdx === 0) areaLabel = "第一展区（序厅）";
-            else if (areaIdx === areaCount - 1) areaLabel = `第${chNum}展区（尾厅）`;
-            else areaLabel = `第${chNum}展区`;
+            if (areaIdx === 0) areaLabel = "第一部分（序厅）";
+            else if (areaIdx === areaCount - 1) areaLabel = `第${chNum}部分（尾厅）`;
+            else areaLabel = `第${chNum}部分`;
 
             const unitN = unitCounts[areaIdx] ?? 2;
             const spArr = subPartitionCounts[areaIdx] ?? [];
@@ -539,14 +539,14 @@ export default function CurationConfigPanel({
 
                 {/* Per-unit sub-partition sliders */}
                 <div className="pl-3 border-l-2 border-white/5 flex flex-col gap-1.5">
-                  <span className="text-[10px] text-gray-500">各单元子分区数量：</span>
+                  <span className="text-[10px] text-gray-500">各单元组数量：</span>
                   {Array.from({ length: unitN }, (_, unitIdx) => {
                     const spVal = spArr[unitIdx] ?? 2;
                     const uChNum = CH_NUMS[unitIdx + 1] ?? String(unitIdx + 1);
                     return (
                       <div key={unitIdx}>
                         <label className="text-[10px] text-gray-500 block">
-                          第{uChNum}单元 子分区：{spVal} 个
+                          第{uChNum}单元 组：{spVal} 个
                         </label>
                         <input
                           type="range"

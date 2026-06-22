@@ -1,5 +1,5 @@
 // 04 序厅设计 · AI 智能建议
-// 依据 01 序厅（首展区 areas[0]）内容 + 02 序厅层高/顶 + 03 风格定位，由「顶级序厅设计师 skill」
+// 依据 01 序厅（首部分 areas[0]）内容 + 02 序厅层高/顶 + 03 风格定位，由「顶级序厅设计师 skill」
 // 产出序厅一句话 + 类型 + 四关键参数 + 主形象墙建议，用户可再在菜单内微调。
 
 import { db, ApiKeyStore } from "./db";
@@ -99,12 +99,12 @@ const trunc = (v: unknown, max = 2600): string => {
   return !s ? "（无）" : s.length > max ? s.slice(0, max) + "…" : s;
 };
 
-// 序厅 = 首展区 areas[0]
+// 序厅 = 首部分 areas[0]
 function prefaceArea(curation: CurationData | null | undefined): CurationArea | null {
   return (curation?.areas ?? [])[0] ?? null;
 }
 
-// 序厅在 02「各展区建筑条件」的完整数据（层高 + 顶/地/窗/垂直 + 平面尺寸），整体沿用。
+// 序厅在 02「各部分建筑条件」的完整数据（层高 + 顶/地/窗/垂直 + 平面尺寸），整体沿用。
 function prefaceArchText(projectId: string, area0Id?: string): string {
   const arch = db.getOutput(projectId, "arch_condition")?.content as
     | { areas?: Record<string, unknown> }
@@ -116,9 +116,9 @@ function prefaceArchText(projectId: string, area0Id?: string): string {
 
 function buildUserPrompt(curation: CurationData | null | undefined, projectId: string, style: unknown, positioning: unknown): string {
   const a0 = prefaceArea(curation);
-  return `请为以下展馆的**序厅（首展区）**做顶级序厅设计。
+  return `请为以下展馆的**序厅（首部分）**做顶级序厅设计。
 
-【01 序厅内容（首展区）】
+【01 序厅内容（首部分）】
 标题：${a0?.title ?? "（序厅）"}
 风格：${trunc(a0?.style, 400)}
 内容/布展：${trunc(a0?.content ?? a0?.contentOutline, 1600)}
@@ -129,7 +129,7 @@ ${trunc(curation?.name, 80)} · ${trunc(curation?.theme, 200)} · ${trunc(curati
 【03 展示风格定位】
 ${trunc(style, 1400)}
 
-【02 序厅建筑条件（沿用「展示空间·各展区建筑条件」中序厅的完整设定）】
+【02 序厅建筑条件（沿用「展示空间·各部分建筑条件」中序厅的完整设定）】
 ${prefaceArchText(projectId, a0?.id)}
 （层高补偿 heightComp 须与上面已定的「顶」呼应；类型选择须尊重上面的平面体量与层高。）
 

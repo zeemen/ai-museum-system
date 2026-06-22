@@ -3,9 +3,9 @@ import type { CurationData } from "./curationTypes";
 
 export type { UploadedMaterial } from "./designMatchTypes";
 
-// 05 展示设计 ·「各子分区顶部设计配置」子 Agent 数据库。
+// 05 展示设计 ·「各组顶部设计配置」子 Agent 数据库。
 // 蓝本：顶/aigc_exhibition_ceiling_system.html（68 种顶部造型）。
-// 每子分区单选一种顶部造型 + 自定义需求；`zh` 即蓝本 cn_p（结构+材质+造型+照明+氛围 整段），注入 06【顶部设计】。
+// 每组单选一种顶部造型 + 自定义需求；`zh` 即蓝本 cn_p（结构+材质+造型+照明+氛围 整段），注入 06【顶部设计】。
 
 export type CeilingCat = "modern" | "traditional" | "neo";
 
@@ -126,15 +126,15 @@ export function findCeilingOption(id: string): CeilingOption | undefined {
 }
 
 // ─── Types ──────────────────────────────────────────────────────────────────
-// 顶部设计「只划分到单元」：每个单元一套顶部造型，单元下各子分区共享，
-// 保持空间顶面整体连贯（06 拼接时各子分区延续所属单元的顶部设计）。
+// 顶部设计「只划分到单元」：每个单元一套顶部造型，单元下各组共享，
+// 保持空间顶面整体连贯（06 拼接时各组延续所属单元的顶部设计）。
 
 export interface CeilingState {
   ceil: string[]; // 单选（数组以兼容通用匹配结构）
   custom?: string;
 }
 
-// 单元节点即顶部设计本身（不再下钻子分区）。
+// 单元节点即顶部设计本身（不再下钻组）。
 export type UnitCeilingNode = CeilingState;
 
 export interface AreaCeilingNode {

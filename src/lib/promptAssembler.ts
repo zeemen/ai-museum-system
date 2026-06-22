@@ -42,9 +42,9 @@ export type CameraAngleId = typeof CAMERA_ANGLES[number]["id"];
 
 // ─── Interfaces ────────────────────────────────────────────────────────────────
 
-// 子分区效果图（结构化）prompt 的固定 15 段结构，来源见注释。
+// 组效果图（结构化）prompt 的固定 15 段结构，来源见注释。
 export interface PromptComponents {
-  areaCategory:      string; // 1 展区类型 (03)
+  areaCategory:      string; // 1 部分类型 (03)
   areaSubtype:       string; // 2 主题分类 (03)
   buildingStructure: string; // 3 建筑空间结构 (02)
   ceilingDesign:     string; // 3b 顶部设计 (05 顶部造型库)
@@ -55,7 +55,7 @@ export interface PromptComponents {
   wallDesign:        string; // 8 展(墙)立面设计 (04)
   exhibitDesign:     string; // 9 展品展项陈列设计 (04)
   multimediaDesign:  string; // 11 数字多媒体展项设计 (04)
-  lighting:          string; // 12 展区灯光照明设计 (04)
+  lighting:          string; // 12 部分灯光照明设计 (04)
   cameraAngle:       string; // 13 镜头视角
   resolution:        string; // 14 画面分辨率
   aspectRatio:       string; // 15 画面比例
@@ -92,7 +92,7 @@ export interface DesignConfigs {
 }
 
 // 网格仅提供出图渲染控制（镜头/分辨率/画幅）作为可手动覆盖项；
-// 其余 12 段（展区类型/主题分类/建筑空间/风格/内容/布展/标题板/四类设计+灯光）
+// 其余 12 段（部分类型/主题分类/建筑空间/风格/内容/布展/标题板/四类设计+灯光）
 // 由 buildBaseComponents 按来源自动整合，并交由 AI 合成优化，不在网格中编辑。
 export const COMPONENT_META: { key: keyof PromptComponents; label: string }[] = [
   { key: "cameraAngle", label: "镜头视角" },
@@ -110,7 +110,7 @@ export const DISCIPLINE_CHIPS = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-// space_design 输出的嵌套形状：学科 → 展区 → 单元 → 子分区，每级带 content。
+// space_design 输出的嵌套形状：学科 → 部分 → 单元 → 组，每级带 content。
 interface SpaceSpNode { content?: string }
 interface SpaceUnitNode { content?: string; subPartitions?: Record<string, SpaceSpNode> }
 interface SpaceAreaNode { content?: string; units?: Record<string, SpaceUnitNode> }
@@ -147,7 +147,7 @@ function archBuildingDesc(archCondition: ArchConditionConfig | null, areaId: str
 
 // ─── Single-SP component builder ─────────────────────────────────────────────
 
-/** 读取某子分区在某学科配置中的状态（五个配置共享此嵌套结构）。 */
+/** 读取某组在某学科配置中的状态（五个配置共享此嵌套结构）。 */
 function cfgSp<T>(
   cfg: { areas: Record<string, { units: Record<string, { subPartitions: Record<string, T> }> }> } | null,
   areaId: string,
@@ -180,7 +180,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
   const camEn      = CAMERA_ANGLES.find(c => c.id === cameraAngle)?.en ?? cameraAngle;
   const resId      = RESOLUTIONS.find(r => r.id === resolution)?.id ?? resolution;
 
-  // 03 展示风格：展区类型(category)、主题分类(subtype)、风格类型(8 维)、英文种子。
+  // 03 展示风格：部分类型(category)、主题分类(subtype)、风格类型(8 维)、英文种子。
   const es        = configs.exhibitionStyle;
   const zone      = es?.zones?.[area.id];
   const category  = zone ? (findCategory(zone.category)?.cn ?? "") : "";
@@ -196,10 +196,10 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     trim(spMaster || areaMaster, 150),
   ].filter(Boolean).join("；");
 
-  // 04 展示设计：五个子 agent 的子分区配置 → format*ForPrompt（菜单+自定义）。
+  // 04 展示设计：五个子 agent 的组配置 → format*ForPrompt（菜单+自定义）。
   const exState = cfgSp(configs.exhibitConfig,    area.id, unit.id, effSp.id);
   const waState = cfgSp(configs.wallConfig,       area.id, unit.id, effSp.id);
-  // 顶部设计只划分到单元：单元下各子分区共享单元的顶部设计（延续不单独配置）。
+  // 顶部设计只划分到单元：单元下各组共享单元的顶部设计（延续不单独配置）。
   const ceState = configs.ceilingConfig?.areas?.[area.id]?.units?.[unit.id];
   const liState = cfgSp(configs.lightingConfig,   area.id, unit.id, effSp.id);
   const mmState = cfgSp(configs.multimediaConfig, area.id, unit.id, effSp.id);
@@ -228,9 +228,9 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
 
 // ─── Main assembler ───────────────────────────────────────────────────────────
 
-/** 子分区效果图（结构化）prompt 的固定 15 段顺序与中文标签。 */
+/** 组效果图（结构化）prompt 的固定 15 段顺序与中文标签。 */
 export const STRUCTURED_PARTS: { key: keyof PromptComponents; label: string }[] = [
-  { key: "areaCategory",      label: "展区类型" },
+  { key: "areaCategory",      label: "部分类型" },
   { key: "areaSubtype",       label: "主题分类" },
   { key: "buildingStructure", label: "建筑空间结构" },
   { key: "ceilingDesign",     label: "顶部设计" },
@@ -310,7 +310,7 @@ export function buildPromptRows(params: BuildRowsParams): PromptRow[] {
   return rows;
 }
 
-/** 某子分区在该学科是否已有可用配置文本（用于面板 chip 点亮）。 */
+/** 某组在该学科是否已有可用配置文本（用于面板 chip 点亮）。 */
 export function hasConfigDiscipline(c: PromptComponents, discipline: string): boolean {
   switch (discipline) {
     case "master_design":  return !!c.buildingStructure;

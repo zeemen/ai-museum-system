@@ -122,7 +122,7 @@ function SubPartitionConfig({
           value={spState.custom ?? ""}
           onChange={e => onCustom(e.target.value)}
           rows={2}
-          placeholder="补充该子分区菜单未覆盖的特定设定需求，例如指定具体展品、特殊展具尺寸、互动方式等"
+          placeholder="补充该组菜单未覆盖的特定设定需求，例如指定具体展品、特殊展具尺寸、互动方式等"
           className="w-full px-2 py-1.5 text-[13px] rounded-lg bg-background border border-white/10 text-white focus:outline-none focus:border-pink-500/40 resize-y"
         />
       </div>
@@ -249,16 +249,16 @@ export default function GraphicDesignPanel({
           : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
         }
         <PenTool className="h-4 w-4 text-pink-400 flex-shrink-0" />
-        <span className="text-sm font-bold text-white flex-1">各子分区展陈平面图形配置</span>
+        <span className="text-sm font-bold text-white flex-1">各组展陈平面图形配置</span>
         <span className="text-[13px] text-gray-400 mr-2">
-          {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "为每个子分区选择平面图形形式"}
+          {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "为每个组选择平面图形形式"}
         </span>
       </button>
 
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[13px] text-gray-400">
-            为每个子分区设定版式范式、字体气质、信息密度、色彩主调、材质工艺、特殊元素、氛围情绪，可多选组合。配置结果将作为「展陈平面图形」子Agent的核心设计输入。
+            为每个组设定版式范式、字体气质、信息密度、色彩主调、材质工艺、特殊元素、氛围情绪，可多选组合。配置结果将作为「展陈平面图形」子Agent的核心设计输入。
           </p>
 
           {/* ── 资料上传 + AI 匹配 ── */}

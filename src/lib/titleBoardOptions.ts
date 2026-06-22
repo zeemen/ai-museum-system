@@ -162,7 +162,7 @@ function genNumber(numStyle: NumStyle, level: TitleBoardLevel, pi: number, ui: n
   }
 }
 
-// ── 展区主色/母题解析 ────────────────────────────────────────────────────────
+// ── 部分主色/母题解析 ────────────────────────────────────────────────────────
 export function resolveAreaStyle(config: TitleDesignConfig, areaId: string, areaIndex: number): { color: SwatchOption; motif: MotifOption } {
   const st = config.areaStyles[areaId];
   const color = COLOR_PALETTE.find(c => c.id === st?.color) ?? COLOR_PALETTE[areaIndex % COLOR_PALETTE.length];
@@ -218,12 +218,12 @@ export function resolveBoards(curationData: CurationData | null | undefined, con
 }
 
 // ── 提示词 ──────────────────────────────────────────────────────────────────
-const LEVEL_CN: Record<TitleBoardLevel, string> = { part: "展区", unit: "单元", group: "子分区" };
+const LEVEL_CN: Record<TitleBoardLevel, string> = { part: "部分", unit: "单元", group: "组" };
 const LEVEL_EN: Record<TitleBoardLevel, string> = { part: "zone", unit: "unit", group: "sub-unit" };
-const SPACE_CN: Record<TitleBoardLevel, string> = { part: "展区入口", unit: "单元区段", group: "子分区" };
+const SPACE_CN: Record<TitleBoardLevel, string> = { part: "部分入口", unit: "单元区段", group: "组" };
 const SPACE_EN: Record<TitleBoardLevel, string> = { part: "zone entrance", unit: "unit zone", group: "sub-unit zone" };
 
-// §6 画幅：展区级横构图 16:9，单元/子分区级竖构图 3:4。
+// §6 画幅：部分级横构图 16:9，单元/组级竖构图 3:4。
 function levelAr(level: TitleBoardLevel): string {
   return level === "part" ? "16:9" : "3:4";
 }
@@ -313,7 +313,7 @@ export function buildBoardPrompt(board: TitleBoard, config: TitleDesignConfig, v
   return { cn: cnArr.join(", "), en: enArr.join(", ") };
 }
 
-/** 系列对比（全部展区板并列，展区级设计统一、各展区色/底纹差异）。 */
+/** 系列对比（全部部分板并列，部分级设计统一、各部分色/底纹差异）。 */
 export function buildSeriesPrompt(curationData: CurationData | null | undefined, config: TitleDesignConfig): { cn: string; en: string } {
   const parts = resolveBoards(curationData, config).filter(b => b.level === "part" && b.titleCn);
   const d = config.sys.level.part;
@@ -327,7 +327,7 @@ export function buildSeriesPrompt(curationData: CurationData | null | undefined,
   const diffEn = parts.map(p => `${p.numEn} "${p.titleEn || p.titleCn}" with ${gradient(p.color, d.saturation).en} and ${p.motif.en} micro-pattern`).join("; ");
 
   const cn = [
-    `展馆展区主题板系列,${n} 块展区板并列`,
+    `展馆部分主题板系列,${n} 块部分板并列`,
     `同级全馆统一:同尺寸 ${pw}×${ph}mm,同基材(${tier.cn}),同立体词材质(${craft.cn},暗调拉丝黄铜),同字体(${font.cn}),同版式(${layout.cn}),同 ${d.frameWidth}mm 边框,同隐藏暖光灯带色温 ${d.colorTemp}`,
     `差异化变量(仅主色渐变与底纹):${diffCn}`,
     `系统化展板系列,统一中见层次,平铺陈列,均匀展厅照明,正面视角,4K 超清`,
@@ -356,7 +356,7 @@ export function runConsistencyChecks(config: TitleDesignConfig, curationData: Cu
 
   const sizeOk = L.part.size[0] >= L.unit.size[0] && L.unit.size[0] >= L.group.size[0]
     && L.part.size[1] >= L.unit.size[1] && L.unit.size[1] >= L.group.size[1];
-  checks.push({ ok: sizeOk, text: `尺寸阶梯 展区≥单元≥子分区（${L.part.size.join("×")} / ${L.unit.size.join("×")} / ${L.group.size.join("×")} mm）` });
+  checks.push({ ok: sizeOk, text: `尺寸阶梯 部分≥单元≥组（${L.part.size.join("×")} / ${L.unit.size.join("×")} / ${L.group.size.join("×")} mm）` });
 
   const thOk = L.part.titleH >= L.unit.titleH && L.unit.titleH >= L.group.titleH;
   checks.push({ ok: thOk, text: `立体字高递减 ${L.part.titleH} ≥ ${L.unit.titleH} ≥ ${L.group.titleH} mm` });
@@ -382,16 +382,16 @@ export function runConsistencyChecks(config: TitleDesignConfig, curationData: Cu
 
   const colorCount = new Set(parts.map(p => p.color.id)).size;
   const motifCount = new Set(parts.map(p => p.motif.id)).size;
-  checks.push({ ok: parts.length === 0 || colorCount === parts.length, text: `专属主色去重 ${colorCount} / 展区 ${parts.length}（建议各异）` });
-  checks.push({ ok: parts.length === 0 || motifCount === parts.length, text: `底纹母题去重 ${motifCount} / 展区 ${parts.length}（建议各异）` });
+  checks.push({ ok: parts.length === 0 || colorCount === parts.length, text: `专属主色去重 ${colorCount} / 部分 ${parts.length}（建议各异）` });
+  checks.push({ ok: parts.length === 0 || motifCount === parts.length, text: `底纹母题去重 ${motifCount} / 部分 ${parts.length}（建议各异）` });
 
   const missing = parts.filter(p => !p.titleCn).length;
-  checks.push({ ok: missing === 0, text: missing === 0 ? "全部展区已填主题词" : `${missing} 个展区缺主题词` });
+  checks.push({ ok: missing === 0, text: missing === 0 ? "全部部分已填主题词" : `${missing} 个部分缺主题词` });
 
   return checks;
 }
 
-// ── 供 06 Prompt 集成回写【分区标题板】段（读子分区级设计） ─────────────────────
+// ── 供 06 Prompt 集成回写【分区标题板】段（读组级设计） ─────────────────────
 export function titleBoardForIntegration(
   config: TitleDesignConfig | null,
   areaId: string,
@@ -416,5 +416,5 @@ export function titleBoardForIntegration(
     fallbackTitle;
 
   const grad = gradient(color, d.saturation);
-  return `子分区标题板"${title}"（${tier.cn}，${craft.cn}，${grad.cn}，${motif.cn}激光微蚀底纹，${font.cn}，${layout.cn}，隐藏暖光${d.colorTemp}）`;
+  return `组标题板"${title}"（${tier.cn}，${craft.cn}，${grad.cn}，${motif.cn}激光微蚀底纹，${font.cn}，${layout.cn}，隐藏暖光${d.colorTemp}）`;
 }

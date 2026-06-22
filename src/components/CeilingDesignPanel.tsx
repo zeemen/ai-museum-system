@@ -250,7 +250,7 @@ export default function CeilingDesignPanel({
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[13px] text-gray-400">
-            68 种顶部造型（现代当代 / 传统古建 / 仿古演绎）。顶部设计只划分到单元，为每个单元单选一种顶部造型（单元下各子分区共享，保持顶面连贯），可附自定义需求。结果整合为【顶部设计】prompt 注入 06；06 拼接时各子分区延续所属单元的顶部设计。标「宜」者为适配该展区净空层高的造型。
+            68 种顶部造型（现代当代 / 传统古建 / 仿古演绎）。顶部设计只划分到单元，为每个单元单选一种顶部造型（单元下各组共享，保持顶面连贯），可附自定义需求。结果整合为【顶部设计】prompt 注入 06；06 拼接时各组延续所属单元的顶部设计。标「宜」者为适配该部分净空层高的造型。
           </p>
 
           {/* ── 资料上传 + AI 匹配 ── */}
@@ -296,7 +296,7 @@ export default function CeilingDesignPanel({
               </div>
             ) : (
               <p className="text-xs text-gray-400">
-                未上传资料。AI 匹配依据各子分区内容、空间层高/顶部、展区风格自动为每个子分区选顶。
+                未上传资料。AI 匹配依据各组内容、空间层高/顶部、部分风格自动为每个组选顶。
                 {!canAutoMatch && " 当前未配置模型 API Key，AI 匹配不可用。"}
               </p>
             )}

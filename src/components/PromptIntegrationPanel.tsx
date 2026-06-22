@@ -477,7 +477,7 @@ export default function PromptIntegrationPanel({
             Prompt 集成输出矩阵
           </h3>
           <p className="text-sm text-gray-400 mt-0.5">
-            整合 02 空间 / 03 风格 / 04 设计 各模块配置，输出各单元·子分区制作效果图提示词（可逐项编辑或 AI 合成）
+            整合 02 空间 / 03 风格 / 04 设计 各模块配置，输出各单元·组制作效果图提示词（可逐项编辑或 AI 合成）
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -485,7 +485,7 @@ export default function PromptIntegrationPanel({
             type="button"
             onClick={() => onSynthAll?.(globalCameraAngle, globalResolution, globalAspectRatio)}
             disabled={!canSynth || spCount === 0 || !!synthRunningKey}
-            title={canSynth ? "对全部子分区依次 AI 合成" : "需配置模型 API Key"}
+            title={canSynth ? "对全部组依次 AI 合成" : "需配置模型 API Key"}
             className="flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold text-white bg-purple-600 disabled:bg-purple-600/40 rounded-lg hover:bg-purple-500 transition-all"
           >
             {synthRunningKey ? <Loader2 className="h-3 w-3 animate-spin" /> : <Wand2 className="h-3 w-3" />}
@@ -545,7 +545,7 @@ export default function PromptIntegrationPanel({
             ))}
           </div>
         </div>
-        <span className="text-xs text-gray-400 hidden xl:block">子分区内可逐项覆盖全局设置；AI 合成使用全局镜头/比例与已保存配置</span>
+        <span className="text-xs text-gray-400 hidden xl:block">组内可逐项覆盖全局设置；AI 合成使用全局镜头/比例与已保存配置</span>
       </div>
 
       {!curationData && (
@@ -573,7 +573,7 @@ export default function PromptIntegrationPanel({
                   </span>
                   <span className="text-sm font-bold text-white flex-1 min-w-0 truncate whitespace-nowrap">{area.title}</span>
                   <span className="text-xs text-gray-400 mr-2 truncate max-w-[12rem] flex-shrink-0">{area.style}</span>
-                  <span className="text-xs text-gray-400 mr-2 whitespace-nowrap flex-shrink-0">{areaSpCount} 子分区</span>
+                  <span className="text-xs text-gray-400 mr-2 whitespace-nowrap flex-shrink-0">{areaSpCount} 组</span>
                 </div>
 
                 {/* ── Units ── */}
@@ -595,7 +595,7 @@ export default function PromptIntegrationPanel({
                               {unit.id}
                             </span>
                             <span className="text-[12px] font-semibold text-gray-100 flex-1 min-w-0 truncate whitespace-nowrap">{unit.title}</span>
-                            <span className="text-xs text-gray-400 whitespace-nowrap flex-shrink-0">{effSps.length} 子分区</span>
+                            <span className="text-xs text-gray-400 whitespace-nowrap flex-shrink-0">{effSps.length} 组</span>
                           </div>
 
                           {/* ── Sub-partitions ── */}
@@ -654,7 +654,7 @@ export default function PromptIntegrationPanel({
 
       {curationData && areas.length === 0 && (
         <div className="py-12 text-center text-sm text-gray-400">
-          策划大纲中未找到展区数据，请确认「01 策展大纲」已正确生成。
+          策划大纲中未找到部分数据，请确认「01 策展大纲」已正确生成。
         </div>
       )}
     </div>

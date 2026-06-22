@@ -1,8 +1,8 @@
 // Client-safe — no server imports
 //
-// 各展区「布展形态与观众动线」参数菜单 —— 综合 5 份《展区布局类型》参考文档
+// 各部分「布展形态与观众动线」参数菜单 —— 综合 5 份《部分布局类型》参考文档
 // (Kimi / Grok / Claude / Chatgpt / Qwen) 提炼为两个正交维度：
-//   · C1 展区布展形态 —— 空间组织/布局类型（如何排布展示空间）
+//   · C1 部分布展形态 —— 空间组织/布局类型（如何排布展示空间）
 //   · C2 观众动线     —— 流线组织方式（观众如何流动）
 import type { CurationData } from "./curationTypes";
 
@@ -15,7 +15,7 @@ export interface ConditionOption {
   divider?: string; // 可选：在该选项前插入一条分组小标题/分割线
 }
 
-// C1 展区布展形态（布局类型）—— 最多选 2
+// C1 部分布展形态（布局类型）—— 最多选 2
 export const C1_OPTIONS: ConditionOption[] = [
   { id: "C1-1", divider: "组织布局", label: "线性串联", desc: "单一主路径，顺序推进，一进一出不分叉", zh: "线性串联布局，单一主路径按叙事顺序推进，一进一出不分叉", en: "Linear sequential layout, single path" },
   { id: "C1-2", label: "主线支线", desc: "主线保证叙事，沿线设支线供深度探索", zh: "主线加支线布局，主线保证叙事完整，沿线设支线节点供深度探索", en: "Main route with optional branches" },
@@ -41,7 +41,7 @@ export const C1_OPTIONS: ConditionOption[] = [
 // C2 观众动线（流线组织）—— 最多选 2
 export const C2_OPTIONS: ConditionOption[] = [
   { id: "C2-1", label: "单向强引导", desc: "强制单向，顺序可控，叙事完整", zh: "单向强引导动线，强制单向流动、严格控制参观顺序，叙事完整", en: "One-way guided circulation" },
-  { id: "C2-2", label: "双向自选", desc: "并联走道，观众自选参观顺序", zh: "双向自选动线，公共走道并联各展区，观众自由选择参观顺序", en: "Two-way optional circulation" },
+  { id: "C2-2", label: "双向自选", desc: "并联走道，观众自选参观顺序", zh: "双向自选动线，公共走道并联各部分，观众自由选择参观顺序", en: "Two-way optional circulation" },
   { id: "C2-3", label: "闭环回游", desc: "绕行闭环，避免死角与逆行", zh: "闭环回游动线，闭合流线绕行一周回到起点，避免死角与逆行", en: "Closed-loop circulation" },
   { id: "C2-4", label: "放射往返", desc: "枢纽出发，看完折回再去下一区", zh: "放射往返动线，从中央枢纽进入各分区、参观完退回枢纽再前往下一区", en: "Hub-and-return circulation" },
   { id: "C2-5", label: "自由漫游", desc: "无固定路径，地图式自主探索", zh: "自由漫游动线，无固定路径、地图式自主探索，参观自由度高", en: "Free-roaming circulation" },

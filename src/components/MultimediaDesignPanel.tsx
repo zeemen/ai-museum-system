@@ -122,7 +122,7 @@ function SubPartitionConfig({
           value={spState.custom ?? ""}
           onChange={e => onCustom(e.target.value)}
           rows={2}
-          placeholder="补充该子分区菜单未覆盖的特定设定需求，例如指定具体多媒体设备、特殊互动方式、技术规格要求等"
+          placeholder="补充该组菜单未覆盖的特定设定需求，例如指定具体多媒体设备、特殊互动方式、技术规格要求等"
           className="w-full px-2 py-1.5 text-[13px] rounded-lg bg-background border border-white/10 text-white focus:outline-none focus:border-cyan-500/40 resize-y"
         />
       </div>
@@ -249,16 +249,16 @@ export default function MultimediaDesignPanel({
           : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
         }
         <Monitor className="h-4 w-4 text-cyan-400 flex-shrink-0" />
-        <span className="text-sm font-bold text-white flex-1">各子分区多媒体展项配置</span>
+        <span className="text-sm font-bold text-white flex-1">各组多媒体展项配置</span>
         <span className="text-[13px] text-gray-400 mr-2">
-          {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "为每个子分区选择多媒体展项形式"}
+          {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "为每个组选择多媒体展项形式"}
         </span>
       </button>
 
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[13px] text-gray-400">
-            为每个子分区设定影像显示载体、投影互动类型、沉浸空间形式、XR体验方式、AI智能交互、机械装置类型、氛围情绪，可多选组合。配置结果将作为「多媒体互动系统设计」子Agent的核心展项设计输入。
+            为每个组设定影像显示载体、投影互动类型、沉浸空间形式、XR体验方式、AI智能交互、机械装置类型、氛围情绪，可多选组合。配置结果将作为「多媒体互动系统设计」子Agent的核心展项设计输入。
           </p>
 
           {/* ── 资料上传 + AI 匹配 ── */}

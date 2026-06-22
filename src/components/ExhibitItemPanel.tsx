@@ -119,7 +119,7 @@ function SubPartitionConfig({
           value={spState.custom ?? ""}
           onChange={e => onCustom(e.target.value)}
           rows={2}
-          placeholder="补充该子分区菜单未覆盖的特定设定需求，例如指定具体展品、特殊展具尺寸、互动方式等"
+          placeholder="补充该组菜单未覆盖的特定设定需求，例如指定具体展品、特殊展具尺寸、互动方式等"
           className="w-full px-2 py-1.5 text-[13px] rounded-lg bg-background border border-white/10 text-white focus:outline-none focus:border-purple-500/40 resize-y"
         />
       </div>
@@ -240,7 +240,7 @@ export default function ExhibitItemPanel({
           : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
         }
         <Package className="h-4 w-4 text-purple-400 flex-shrink-0" />
-        <span className="text-sm font-bold text-white flex-1">各子分区展品展项配置</span>
+        <span className="text-sm font-bold text-white flex-1">各组展品展项配置</span>
         <span className="text-[13px] text-gray-400 mr-2">
           {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "上传清单 / AI 智能匹配 / 手动选择"}
         </span>
@@ -249,7 +249,7 @@ export default function ExhibitItemPanel({
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[13px] text-gray-400">
-            可上传展品展项清单等资料，结合前序「布展大纲 / 展示空间条件 / 展区风格设定」，由 AI 自动为每个子分区匹配配置参数（单元若未细分子分区，则该单元视同子分区）；也可在菜单库内自行选择或直接编辑自定义需求。
+            可上传展品展项清单等资料，结合前序「布展大纲 / 展示空间条件 / 部分风格设定」，由 AI 自动为每个组匹配配置参数（单元若未细分组，则该单元视同组）；也可在菜单库内自行选择或直接编辑自定义需求。
           </p>
 
           {/* ── 资料上传 + AI 匹配 ── */}

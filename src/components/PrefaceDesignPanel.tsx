@@ -63,7 +63,7 @@ export default function PrefaceDesignPanel({
   if (!area0) {
     return (
       <div className="glass-panel p-4 text-sm text-gray-400">
-        请先在「01 策展大纲」生成含序厅（首展区）的策划大纲。
+        请先在「01 策展大纲」生成含序厅（首部分）的策划大纲。
       </div>
     );
   }
@@ -77,7 +77,7 @@ export default function PrefaceDesignPanel({
       <div className="flex items-center gap-2 flex-wrap">
         <DoorOpen className="h-4 w-4 text-primary" />
         <span className="text-sm font-bold text-white">序厅设计</span>
-        <span className="text-[13px] text-gray-400">· 首展区「{area0.title}」</span>
+        <span className="text-[13px] text-gray-400">· 首部分「{area0.title}」</span>
         <div className="flex-1" />
         <button type="button" onClick={onAdvise} disabled={advising}
           className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-400 hover:bg-amber-500/25 disabled:opacity-50">

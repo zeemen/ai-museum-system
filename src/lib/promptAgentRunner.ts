@@ -44,7 +44,7 @@ function extractAreaContent(spaceData: Record<string, unknown>, disciplineId: st
 
 function buildAreaParts(area: CurationArea, spaceData: Record<string, unknown>): AreaParts {
   return {
-    part1: `展区"${area.title}"（风格: ${area.style}）：${(area.content ?? "").slice(0, 200)}`,
+    part1: `部分"${area.title}"（风格: ${area.style}）：${(area.content ?? "").slice(0, 200)}`,
     part2: extractAreaContent(spaceData, "master_design", area.id),
     part3: extractAreaContent(spaceData, "exhibit_design", area.id),
     part4: extractAreaContent(spaceData, "wall_design", area.id),
@@ -60,15 +60,15 @@ function buildTemplateEngines(area: CurationArea, parts: AreaParts): AreaEngines
     midjourney: `${base}, professional exhibition design, architectural visualization, ${hasLighting ? "dramatic atmospheric lighting" : "ambient lighting"}, ultra-detailed, 8k resolution --ar 16:9 --v 6`,
     stable_diffusion: `${base}, exhibition hall, modern museum design, cinematic lighting, photorealistic, high quality, detailed architecture, professional photography`,
     dalle: `A museum exhibition space for "${area.title}" with ${area.style} aesthetic. Professional architectural photography showing the complete exhibition design with immersive spatial experience.`,
-    jimeng: `${area.title}展区，${area.style}风格，博物馆室内设计，专业展陈空间，精致细节，超写实渲染效果图，宏大空间感，光影层次丰富`,
+    jimeng: `${area.title}部分，${area.style}风格，博物馆室内设计，专业展陈空间，精致细节，超写实渲染效果图，宏大空间感，光影层次丰富`,
   };
 }
 
 function buildLLMPrompt(area: CurationArea, parts: AreaParts): string {
   return `你是一位专业的 AIGC 效果图提示词工程师，负责为展馆效果图生成精准的多引擎提示词。
 
-【展区信息】
-展区名称：${area.title}
+【部分信息】
+部分名称：${area.title}
 整体风格：${area.style}
 
 【6 Part 设计要素】
@@ -115,7 +115,7 @@ export async function runPromptArea(
   const curationData = curationOutput.content as CurationData;
   const areas: CurationArea[] = curationData.areas ?? [];
   const area = areas.find((a: CurationArea) => a.id === areaId);
-  if (!area) throw new Error(`展区 ${areaId} 未找到`);
+  if (!area) throw new Error(`部分 ${areaId} 未找到`);
 
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
 

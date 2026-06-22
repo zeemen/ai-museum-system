@@ -122,7 +122,7 @@ function SubPartitionConfig({
           value={spState.custom ?? ""}
           onChange={e => onCustom(e.target.value)}
           rows={2}
-          placeholder="补充该子分区菜单未覆盖的特定设定需求，例如指定具体灯具型号、特殊点位布置、色彩要求等"
+          placeholder="补充该组菜单未覆盖的特定设定需求，例如指定具体灯具型号、特殊点位布置、色彩要求等"
           className="w-full px-2 py-1.5 text-[13px] rounded-lg bg-background border border-white/10 text-white focus:outline-none focus:border-yellow-500/40 resize-y"
         />
       </div>
@@ -249,7 +249,7 @@ export default function LightingDesignPanel({
           : <ChevronDown className="h-4 w-4 text-gray-400 flex-shrink-0" />
         }
         <Lightbulb className="h-4 w-4 text-yellow-400 flex-shrink-0" />
-        <span className="text-sm font-bold text-white flex-1">各子分区灯光照明配置</span>
+        <span className="text-sm font-bold text-white flex-1">各组灯光照明配置</span>
         <span className="text-[13px] text-gray-400 mr-2">
           {totalSelected > 0 ? `已配置 ${totalSelected} 项` : "上传灯光资料 / AI 智能匹配 / 手动选择"}
         </span>
@@ -258,7 +258,7 @@ export default function LightingDesignPanel({
       {!collapsed && (
         <div className="px-4 pb-4 pt-2 flex flex-col gap-3">
           <p className="text-[13px] text-gray-400">
-            为每个子分区设定环境光层次、重点照明方式、氛围光手法、灯具形态、色温显色品质、特殊照明技法、氛围情绪，可多选组合。配置结果将作为「灯光照明设计」子Agent的核心设计输入。
+            为每个组设定环境光层次、重点照明方式、氛围光手法、灯具形态、色温显色品质、特殊照明技法、氛围情绪，可多选组合。配置结果将作为「灯光照明设计」子Agent的核心设计输入。
           </p>
 
           {/* ── 资料上传 + AI 匹配 ── */}

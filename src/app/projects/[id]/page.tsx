@@ -999,7 +999,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   };
 
   // AI 智能匹配（04 展示设计各子 Agent 通用）：综合前序输出 + 上传资料，
-  // 自动填充各子分区配置参数供用户复核 / 微调。
+  // 自动填充各组配置参数供用户复核 / 微调。
   const runAutoMatch = async <T,>(
     disciplineId: string,
     materials: unknown[],
@@ -1142,7 +1142,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     }
   };
 
-  // Persist「拟划分展区数量」等策划结构设置，独立于已生成大纲，下次进入自动恢复。
+  // Persist「拟划分部分数量」等策划结构设置，独立于已生成大纲，下次进入自动恢复。
   const handleSaveCurationConfig = async (config: CurationConfig) => {
     setSavingCurationConfig(true);
     try {
@@ -1329,7 +1329,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                     <h3 className="text-lg font-bold text-white flex items-center gap-1.5">
                       策划方案生成器
                     </h3>
-                    <p className="text-sm text-gray-500 mt-1">负责故事线推导、展区/单元/子分区三级展示内容架构</p>
+                    <p className="text-sm text-gray-500 mt-1">负责故事线推导、部分/单元/组三级展示内容架构</p>
                   </div>
                   {curationOut && (
                     <button
@@ -1356,7 +1356,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                       <Settings2 className="h-4 w-4 text-primary flex-shrink-0" />
                       <span className="text-base font-bold text-white flex-1">策划参数配置</span>
                       <span className="text-sm text-gray-500">
-                        {curationOut ? "调整展区/单元/子分区数量后重新生成" : "设定展馆类型、展区/单元/子分区数量后生成大纲"}
+                        {curationOut ? "调整部分/单元/组数量后重新生成" : "设定展馆类型、部分/单元/组数量后生成大纲"}
                       </span>
                     </div>
 
@@ -1435,7 +1435,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                               {curationOut.content_outline.map((area, idx: number) => (
                                 <div key={area.area_id} className="p-4 rounded-lg bg-white/2 border border-white/5 flex flex-col gap-3">
                                   <div className="flex items-center justify-between">
-                                    <span className="text-sm font-bold text-primary">展区 {idx + 1}: {area.area_title}</span>
+                                    <span className="text-sm font-bold text-primary">部分 {idx + 1}: {area.area_title}</span>
                                     <span className="text-[11px] text-gray-500">主旨: {area.area_theme}</span>
                                   </div>
                                   <p className="text-sm text-gray-300 bg-black/20 p-2.5 rounded border border-white/5 leading-relaxed">{area.area_content}</p>
@@ -1444,7 +1444,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                                       {area.units.map((unit, uIdx: number) => (
                                         <div key={uIdx} className="text-sm">
                                           <span className="font-semibold text-gray-300">{unit.title}</span>
-                                          <span className="text-[11px] text-gray-500 ml-2">子分区: {unit.sub_partitions?.join(", ")}</span>
+                                          <span className="text-[11px] text-gray-500 ml-2">组: {unit.sub_partitions?.join(", ")}</span>
                                         </div>
                                       ))}
                                     </div>
@@ -1631,7 +1631,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   <h3 className="text-lg font-bold text-white flex items-center gap-1.5">
                     整合方案一键导出
                   </h3>
-                  <p className="text-sm text-gray-500 mt-1">下载 Word 格式策展大纲与 Excel 格式子分区空间设计 Prompt 矩阵</p>
+                  <p className="text-sm text-gray-500 mt-1">下载 Word 格式策展大纲与 Excel 格式组空间设计 Prompt 矩阵</p>
                 </div>
 
                 {!promptOut && (
@@ -1668,7 +1668,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                     </div>
                     <div>
                       <h4 className="text-base font-bold text-white">效果图 7 Part Prompt 表格 (.xlsx)</h4>
-                      <p className="text-sm text-gray-500 mt-1 max-w-xs">将各个分展区、单元的 7 维度特征集成表打包，并内置适配 Midjourney、SD 等引擎的生图渲染词。</p>
+                      <p className="text-sm text-gray-500 mt-1 max-w-xs">将各个分部分、单元的 7 维度特征集成表打包，并内置适配 Midjourney、SD 等引擎的生图渲染词。</p>
                     </div>
                     <a
                       href={`/api/projects/${id}/export?format=excel`}
@@ -1676,7 +1676,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                       className="px-6 py-2.5 text-sm font-semibold text-white bg-accent rounded-lg shadow-lg hover:bg-accent/95 flex items-center gap-1.5 mt-2 transition-all"
                     >
                       <Download className="h-4 w-4" />
-                      导出 Excel 子分区 Prompt 矩阵
+                      导出 Excel 组 Prompt 矩阵
                     </a>
                   </div>
                 </div>

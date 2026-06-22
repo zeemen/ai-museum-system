@@ -1,7 +1,7 @@
 // 01 策展大纲版块的三份可下载 Word 文档：
-//  - 策展大纲（curation）：策展理念/叙事主线，不映射展区
-//  - 内容大纲（content）：每个展区/单元/子分区的「展示内容」(contentOutline)，一一对应
-//  - 布展大纲（layout）： 每个展区/单元/子分区的「布展设计」(content)，一一对应
+//  - 策展大纲（curation）：策展理念/叙事主线，不映射部分
+//  - 内容大纲（content）：每个部分/单元/组的「展示内容」(contentOutline)，一一对应
+//  - 布展大纲（layout）： 每个部分/单元/组的「布展设计」(content)，一一对应
 import { db } from "./db";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 import type { CurationData } from "./curationTypes";
@@ -37,17 +37,17 @@ function buildCurationDoc(data: CurationData | null | undefined, projectName: st
   return children;
 }
 
-// Walk 展区/单元/子分区 and emit a heading + the chosen text field per node.
+// Walk 部分/单元/组 and emit a heading + the chosen text field per node.
 function buildTreeDoc(data: CurationData | null | undefined, projectName: string, kind: "content" | "layout"): Paragraph[] {
   const field = kind === "content" ? "contentOutline" : "content";
   const children = coverParagraphs(data?.name ?? projectName, data?.theme ?? "", data?.positioning ?? "", DOC_TITLES[kind]);
 
   const areas = data?.areas ?? [];
   for (const area of areas) {
-    children.push(new Paragraph({ text: `展区：${area.title ?? ""}`, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 120 } }));
+    children.push(new Paragraph({ text: `部分：${area.title ?? ""}`, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 120 } }));
     children.push(...bodyParagraphs(area?.[field] ?? ""));
 
-    // 布展大纲附带展区的重点展项
+    // 布展大纲附带部分的重点展项
     if (kind === "layout" && Array.isArray(area.exhibits) && area.exhibits.length > 0) {
       for (const ex of area.exhibits) {
         children.push(new Paragraph({ children: [new TextRun({ text: `重点展项：${ex.title ?? ""}`, bold: true })], spacing: { before: 100, after: 60 } }));
@@ -60,7 +60,7 @@ function buildTreeDoc(data: CurationData | null | undefined, projectName: string
       children.push(...bodyParagraphs(unit?.[field] ?? ""));
 
       for (const sp of (unit.subPartitions ?? [])) {
-        children.push(new Paragraph({ text: `子分区：${sp.title ?? ""}`, heading: HeadingLevel.HEADING_3, spacing: { before: 160, after: 80 } }));
+        children.push(new Paragraph({ text: `组：${sp.title ?? ""}`, heading: HeadingLevel.HEADING_3, spacing: { before: 160, after: 80 } }));
         children.push(...bodyParagraphs(sp?.[field] ?? ""));
       }
     }

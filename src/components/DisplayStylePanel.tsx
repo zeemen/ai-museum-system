@@ -9,12 +9,12 @@ import type { ExhibitionStyleConfig } from "@/lib/exhibitionStyleOptions";
 
 interface DisplayStylePanelProps {
   curationData: CurationOutlineData | null;
-  // 各展区智能风格匹配（风格库 + 8 维属性 + 中英双语提示词）
+  // 各部分智能风格匹配（风格库 + 8 维属性 + 中英双语提示词）
   exhibitionStyle: ExhibitionStyleConfig | null;
   savingExhibitionStyle: boolean;
   onExhibitionStyleChange: (config: ExhibitionStyleConfig) => void;
   onExhibitionStyleSave: (config: ExhibitionStyleConfig) => Promise<void>;
-  // 各展区布展风格（各展区/单元/子分区空间风格，编辑后写回策展输出）
+  // 各部分布展风格（各部分/单元/组空间风格，编辑后写回策展输出）
   onAreaStyleSave: (data: CurationOutlineData) => Promise<void>;
   savingAreaStyle: boolean;
   // 整体风格细节描述（全局空间设计偏好，驱动后续展示设计生成）
@@ -42,7 +42,7 @@ export default function DisplayStylePanel({
       <div className="flex items-center justify-between border-b border-white/5 pb-3">
         <div>
           <h3 className="text-lg font-bold text-white">展示风格配置</h3>
-          <p className="text-sm text-gray-500 mt-0.5">为各展区/单元/子分区设定空间风格，并补充整体风格细节，作为全局输入贯穿后续展示设计生成</p>
+          <p className="text-sm text-gray-500 mt-0.5">为各部分/单元/组设定空间风格，并补充整体风格细节，作为全局输入贯穿后续展示设计生成</p>
         </div>
       </div>
 
@@ -55,7 +55,7 @@ export default function DisplayStylePanel({
 
       {curationData && (
         <>
-          {/* 各展区智能风格匹配 — 风格库 + 8 维属性自动匹配 + 中英双语提示词 */}
+          {/* 各部分智能风格匹配 — 风格库 + 8 维属性自动匹配 + 中英双语提示词 */}
           {exhibitionStyle && (
             <ExhibitionStylePanel
               curationData={curationData}
@@ -66,7 +66,7 @@ export default function DisplayStylePanel({
             />
           )}
 
-          {/* 各展区布展风格 — 各展区/单元/子分区空间风格（自由文本编辑） */}
+          {/* 各部分布展风格 — 各部分/单元/组空间风格（自由文本编辑） */}
           <AreaStylePanel
             curationData={curationData}
             onSave={onAreaStyleSave}

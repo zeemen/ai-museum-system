@@ -1,9 +1,9 @@
 // Client-safe — no server imports
 //
-// 各展区「建筑条件」参数菜单 —— 参考《空间结构 AIGC 提示词生成器 v2》的空间结构维度。
+// 各部分「建筑条件」参数菜单 —— 参考《空间结构 AIGC 提示词生成器 v2》的空间结构维度。
 // 层高改为数值参数（步长 10cm，默认 400cm）；空间要素收录 5 类维度：
 // 垂直关系 / 平面形态 / 窗（墙面围合采光） / 顶（天花屋顶） / 地（地面形态）。
-// 该配置只设定到「展区」层级；展区下的单元、子分区自动延续展区的建筑条件参数。
+// 该配置只设定到「部分」层级；部分下的单元、组自动延续部分的建筑条件参数。
 import type { CurationData } from "./curationTypes";
 
 export interface ArchConditionOption {
@@ -106,7 +106,7 @@ const FLOOR_OPTIONS: ArchConditionOption[] = [
   { id: "G10", label: "防静电地板", zh: "架空防静电地板" },
   { id: "G11", label: "整铺地毯", zh: "整铺 / 拼接地毯" },
   { id: "G12", label: "架空地台", zh: "架空抬高地台" },
-  { id: "G13", label: "下沉地坑", zh: "局部下沉地坑展区" },
+  { id: "G13", label: "下沉地坑", zh: "局部下沉地坑部分" },
   { id: "G14", label: "玻璃地面", zh: "玻璃地面 / 玻璃栈道" },
   { id: "G15", label: "镜面地面", zh: "高反射镜面地面" },
   { id: "G16", label: "防腐木栈道", zh: "防腐木栈道 / 步道" },

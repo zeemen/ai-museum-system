@@ -1,7 +1,7 @@
 // 06 Prompt 集成 · 「行业顶尖展馆效果图提示词集成专家」skill
 // 源自 prompt集成/ 6 份对照资料（ChatGPT / DeepSeek / Gemini / Qwen / Claude / Kimi）提炼的共识：
 // 七层结构、平台分写、术语优先、文字与反光专门处理、负向词不漏。
-// 用作 06 子分区 Prompt 合成的 system prompt，把单一润色升级为平台感知的多引擎输出。
+// 用作 06 组 Prompt 合成的 system prompt，把单一润色升级为平台感知的多引擎输出。
 
 /** 各平台共通、展馆类必带的默认负向词（确定性降级与 LLM 兜底均复用）。 */
 export const NEG_DEFAULT =
@@ -50,7 +50,7 @@ export const PROMPT_INTEGRATION_EXPERT_SKILL = `你是「行业顶尖展馆效�
 只返回一个 JSON 对象（不要解释、不要 Markdown 代码块），键如下，全部为字符串：
 {
   "cnNarrative": "一段通顺连贯、覆盖全部 15 段结构、可直接给中文出图工具的结构化提示词；标题板文字带双引号；不漏风格/展项/灯光/镜头/分辨率/画幅",
-  "recommend": "本子分区首选平台 + 一句话理由（依：批量出方向→即梦；精修可控→Nano Banana；含大段中文标题字→即梦；写实欧美调→Nano Banana；沉浸暗场→Midjourney）",
+  "recommend": "本组首选平台 + 一句话理由（依：批量出方向→即梦；精修可控→Nano Banana；含大段中文标题字→即梦；写实欧美调→Nano Banana；沉浸暗场→Midjourney）",
   "negative": "本场景适配的英文负向词，逗号分隔",
   "nanoBanana": "Nano Banana / Imagen —— 英文完整自然语言段落，七层齐备，画面文字带引号",
   "jimeng": "即梦 —— 中文三段式，美学短词叠加，末尾 --ar，标题文字带引号，50-110 字",

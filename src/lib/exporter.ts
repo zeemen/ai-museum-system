@@ -120,7 +120,7 @@ export async function generateWordDocument(projectId: string): Promise<Buffer> {
     const outline = curation.content_outline;
     for (const area of outline) {
       children.push(
-        new Paragraph({ text: `展区: ${area.area_title}`, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }),
+        new Paragraph({ text: `部分: ${area.area_title}`, heading: HeadingLevel.HEADING_2, spacing: { before: 200, after: 100 } }),
         new Paragraph({
           children: [
             new TextRun({ text: "核心主题: ", bold: true }),
@@ -169,7 +169,7 @@ export async function generateWordDocument(projectId: string): Promise<Buffer> {
   if (space) {
     for (const a of project.areas) {
       children.push(
-        new Paragraph({ text: `展区设计规程: ${a.title}`, heading: HeadingLevel.HEADING_2, spacing: { before: 300, after: 100 } })
+        new Paragraph({ text: `部分设计规程: ${a.title}`, heading: HeadingLevel.HEADING_2, spacing: { before: 300, after: 100 } })
       );
 
       // Add 6 sub-agents specifications
@@ -218,7 +218,7 @@ export async function generateWordDocument(projectId: string): Promise<Buffer> {
 }
 
 // Generate Excel Spreadsheet (.xlsx) — sub-partition space design prompt matrix
-// Columns: hierarchy (展区/单元/子分区) + 展示内容 + 展品展项 + 多媒体展项 +
+// Columns: hierarchy (部分/单元/组) + 展示内容 + 展品展项 + 多媒体展项 +
 //          效果图中文叙述 + 四大生图平台提示词
 export async function generateExcelDocument(projectId: string): Promise<Buffer> {
   const project = db.getProject(projectId);
@@ -255,7 +255,7 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
   const synthSps: Record<string, SpSynthResult> = integration?.subPartitions ?? {};
 
   const headers = [
-    "展区", "单元", "子分区",
+    "部分", "单元", "组",
     "展示内容",
     "展品展项配置",
     "多媒体展项配置",
@@ -292,9 +292,9 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
   const ws = XLSX.utils.aoa_to_sheet([headers, ...dataRows]);
 
   ws["!cols"] = [
-    { wch: 16 }, // 展区
+    { wch: 16 }, // 部分
     { wch: 16 }, // 单元
-    { wch: 18 }, // 子分区
+    { wch: 18 }, // 组
     { wch: 30 }, // 展示内容
     { wch: 30 }, // 展品展项配置
     { wch: 30 }, // 多媒体展项配置
@@ -313,7 +313,7 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
   // Taller header row
   ws["!rows"] = [{ hpt: 32 }];
 
-  XLSX.utils.book_append_sheet(wb, ws, "子分区设计Prompt矩阵");
+  XLSX.utils.book_append_sheet(wb, ws, "组设计Prompt矩阵");
 
   const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });
   return buf as Buffer;

@@ -112,7 +112,7 @@ export default function SpaceEnvironmentPanel({
       <div className="flex items-center justify-between border-b border-white/5 pb-3">
         <div>
           <h3 className="text-lg font-bold text-white">展示空间配置</h3>
-          <p className="text-sm text-gray-500 mt-0.5">为每个展区设定面积分配、建筑条件与布展形态，并由「空间总体设计」子 Agent 生成总体空间方案</p>
+          <p className="text-sm text-gray-500 mt-0.5">为每个部分设定面积分配、建筑条件与布展形态，并由「空间总体设计」子 Agent 生成总体空间方案</p>
         </div>
       </div>
 

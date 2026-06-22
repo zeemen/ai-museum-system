@@ -1,7 +1,7 @@
 // 04 序厅设计 · 选项库与出图 prompt（client-safe）
 // 蓝本：Ai-XGT-agent/序厅设计/01-开始-工作方法.md（顶级设计师七步法）。
-// 序厅 = 首展区 areas[0]，以「序厅一句话 + 7 类型 + 4 关键参数 + 主形象墙」生成整体效果图 prompt。
-// 序厅在 02「展示空间·各展区建筑条件」里的完整建筑数据（层高 + 顶/地/窗/垂直 + 平面尺寸）沿用进本阶段。
+// 序厅 = 首部分 areas[0]，以「序厅一句话 + 7 类型 + 4 关键参数 + 主形象墙」生成整体效果图 prompt。
+// 序厅在 02「展示空间·各部分建筑条件」里的完整建筑数据（层高 + 顶/地/窗/垂直 + 平面尺寸）沿用进本阶段。
 import { formatArchConditionForPrompt, type AreaArchConditionState } from "./archConditionOptions";
 import type { CurationArea, CurationData } from "./curationTypes";
 
@@ -156,7 +156,7 @@ const truncTxt = (s: string | undefined, max: number): string =>
   !s ? "" : s.length > max ? s.slice(0, max) + "…" : s;
 
 // 序厅整体效果图 prompt（确定性，无 Key 即可用）。
-// archCond = 02「各展区建筑条件」中序厅(areas[0])的完整条件（层高 + 顶/地/窗/垂直 + 平面尺寸），整体沿用。
+// archCond = 02「各部分建筑条件」中序厅(areas[0])的完整条件（层高 + 顶/地/窗/垂直 + 平面尺寸），整体沿用。
 export function buildPrefacePrompt(
   config: PrefaceDesignConfig,
   area0: CurationArea | null | undefined,  // curationData.areas[0]

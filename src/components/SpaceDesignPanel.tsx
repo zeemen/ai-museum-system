@@ -6,7 +6,7 @@ import {
   CheckCircle2, AlertCircle, Eye, EyeOff, Settings2, Play
 } from "lucide-react";
 import { DISPLAY_DISCIPLINES, DisciplineId } from "@/lib/spaceDisciplines";
-import { RunModels, RunModelConfig, runModelsHaveKey } from "@/components/RunParamsPanel";
+import { RunModels, RunModelConfig, runModelsConfigured } from "@/components/RunParamsPanel";
 import ExhibitItemPanel from "@/components/ExhibitItemPanel";
 import WallDesignPanel from "@/components/WallDesignPanel";
 import LightingDesignPanel from "@/components/LightingDesignPanel";
@@ -297,7 +297,7 @@ export default function SpaceDesignPanel({
               saving={savingExhibitItemConfig}
               onAutoMatch={onExhibitItemAutoMatch}
               matching={matchingDiscipline === "exhibit_design"}
-              canAutoMatch={runModelsHaveKey(defaultRunParams)}
+              canAutoMatch={runModelsConfigured(defaultRunParams)}
             />
           )}
 
@@ -311,7 +311,7 @@ export default function SpaceDesignPanel({
               saving={savingWallDesignConfig}
               onAutoMatch={onWallDesignAutoMatch}
               matching={matchingDiscipline === "wall_design"}
-              canAutoMatch={runModelsHaveKey(defaultRunParams)}
+              canAutoMatch={runModelsConfigured(defaultRunParams)}
             />
           )}
 
@@ -326,7 +326,7 @@ export default function SpaceDesignPanel({
               saving={savingLightingDesignConfig}
               onAutoMatch={onLightingDesignAutoMatch}
               matching={matchingDiscipline === "lighting_design"}
-              canAutoMatch={runModelsHaveKey(defaultRunParams)}
+              canAutoMatch={runModelsConfigured(defaultRunParams)}
             />
           )}
 
@@ -340,7 +340,7 @@ export default function SpaceDesignPanel({
               saving={savingMultimediaDesignConfig}
               onAutoMatch={onMultimediaDesignAutoMatch}
               matching={matchingDiscipline === "digital_design"}
-              canAutoMatch={runModelsHaveKey(defaultRunParams)}
+              canAutoMatch={runModelsConfigured(defaultRunParams)}
             />
           )}
 
@@ -355,7 +355,7 @@ export default function SpaceDesignPanel({
               saving={savingCeilingDesignConfig}
               onAutoMatch={onCeilingDesignAutoMatch}
               matching={matchingDiscipline === "ceiling_design"}
-              canAutoMatch={runModelsHaveKey(defaultRunParams)}
+              canAutoMatch={runModelsConfigured(defaultRunParams)}
             />
           )}
 

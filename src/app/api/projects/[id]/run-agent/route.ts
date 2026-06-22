@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
-import { runAgentStage, CurationParams, ModelOverride, AgentStreamCallback } from "@/lib/agentRunner";
+import { runAgentStage, CurationParams, AgentStreamCallback } from "@/lib/agentRunner";
 import { db } from "@/lib/db";
-import { getSession } from "@/lib/session";
+import { resolveModelOverride } from "@/lib/modelResolve";
 import { errorMessage } from "@/lib/errors";
 
 export async function POST(
@@ -10,7 +10,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const body = await req.json();
-  const { stage, hallTypes, hallSubtypes, hallThemes, styleDesc, areaCount, unitCounts, subPartitionCounts, autoStructure, existingOutline, reviseWeight, provider, modelName, apiKey, apiBase } = body;
+  const { stage, hallTypes, hallSubtypes, hallThemes, styleDesc, areaCount, unitCounts, subPartitionCounts, autoStructure, existingOutline, reviseWeight } = body;
 
   if (!stage) {
     return new Response(JSON.stringify({ error: "Stage is required." }), {
@@ -27,39 +27,10 @@ export async function POST(
   const spaceStyleDesc: string | undefined =
     stage === "space_design" ? (styleDesc ?? undefined) : undefined;
 
-  const session = await getSession();
-  const isAdmin = session.role === "admin";
-  const dbKeys = db.getApiKeys() as Record<string, string>;
-
-  // Resolve provider/model: request body takes priority; fall back to user's saved preference
-  let effectiveProvider = provider;
-  let effectiveModel = modelName;
-  if (!effectiveProvider && session.userId) {
-    const user = db.getUser(session.userId);
-    if (user?.preferredProvider) {
-      effectiveProvider = user.preferredProvider;
-      effectiveModel = user.preferredModel ?? "";
-    }
-  }
-
-  // Global 文字模型 takes priority for this text-only stage (credentials from
-  // admin-configured keys). Falls back to per-run / user-preference selection.
-  const globalText = db.getModelSelection("text");
-  let modelOverride: ModelOverride | undefined = globalText
-    ? { provider: globalText.provider, modelName: globalText.model, apiKey: globalText.apiKey, apiBase: globalText.apiBase || undefined }
-    : undefined;
-  // Admin can supply their own apiKey; users always use admin-configured DB key
-  if (!modelOverride && effectiveProvider && effectiveModel) {
-    const resolvedApiKey = (isAdmin && apiKey) ? apiKey : dbKeys[effectiveProvider];
-    if (resolvedApiKey) {
-      modelOverride = {
-        provider: effectiveProvider,
-        modelName: effectiveModel,
-        apiKey: resolvedApiKey,
-        apiBase: (isAdmin && apiBase) ? apiBase : (dbKeys[`${effectiveProvider}_base`] ?? undefined),
-      };
-    }
-  }
+  // Model selection: the per-user 运行参数设置 (文字/视觉 provider+model) wins;
+  // the API key is sourced server-side per provider; falls back to the admin
+  // global model. These stages are text-only, so resolution uses the text model.
+  const modelOverride = resolveModelOverride(body);
 
   const encoder = new TextEncoder();
 

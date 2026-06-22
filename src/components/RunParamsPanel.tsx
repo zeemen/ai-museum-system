@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { Settings2, Eye, EyeOff, ChevronDown, ChevronUp, Save, Trash2, Type, Image as ImageIcon } from "lucide-react";
+import { Settings2, ChevronDown, ChevronUp, Save, Trash2, Type, Image as ImageIcon } from "lucide-react";
 
 /** One model config (a single provider/model/key/base). */
 export interface RunModelConfig {
@@ -20,9 +20,10 @@ export interface RunModels {
 /** @deprecated single-model shape — kept for per-discipline overrides. */
 export type RunParams = RunModelConfig;
 
-/** True when either the 文字 or 视觉 model has an API key configured. */
-export function runModelsHaveKey(rm: RunModels | null): boolean {
-  return !!(rm && (rm.text.apiKey || rm.visual.apiKey));
+/** True when a 文字 or 视觉 model has been picked (provider + model). API keys
+ *  are managed server-side, so "configured" is gauged by model selection. */
+export function runModelsConfigured(rm: RunModels | null): boolean {
+  return !!(rm && (rm.text.modelName || rm.visual.modelName));
 }
 
 interface RunParamsPanelProps {
@@ -143,13 +144,11 @@ interface CategoryEditorProps {
 }
 
 function CategoryEditor({ title, hint, icon, cat, onChange }: CategoryEditorProps) {
-  const [showKey, setShowKey] = useState(false);
   const cfg = getProviderConfig(cat.configs, cat.provider);
   const presets = MODEL_PRESETS[cat.provider] ?? [];
   const showAsCustom = cat.custom || (!!cfg.modelName && !presets.includes(cfg.modelName));
 
   const handleProviderChange = (p: string) => {
-    setShowKey(false);
     const newCfg = getProviderConfig(cat.configs, p);
     const pPresets = MODEL_PRESETS[p] ?? [];
     const custom = !!newCfg.modelName && !pPresets.includes(newCfg.modelName);
@@ -208,45 +207,10 @@ function CategoryEditor({ title, hint, icon, cat, onChange }: CategoryEditorProp
         )}
       </div>
 
-      <div>
-        <label className="text-sm text-gray-500 block mb-1">API Key</label>
-        <div className="relative">
-          <input
-            type={showKey ? "text" : "password"}
-            value={cfg.apiKey}
-            onChange={(e) => onChange(withField(cat, "apiKey", e.target.value))}
-            placeholder="sk-..."
-            className="w-full px-2.5 py-1.5 pr-9 text-sm rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
-          />
-          <button
-            type="button"
-            onClick={() => setShowKey((v) => !v)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
-          >
-            {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <label className="text-sm text-gray-500 block mb-1">
-          API Base URL
-          <span className="text-gray-600 font-normal ml-1">（可选）</span>
-        </label>
-        <input
-          type="text"
-          value={cfg.apiBase}
-          onChange={(e) => onChange(withField(cat, "apiBase", e.target.value))}
-          placeholder="默认使用官方接口"
-          className="w-full px-2.5 py-1.5 text-sm rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
-        />
-      </div>
-
-      <p className={`text-[11px] flex items-center gap-1.5 ${cfg.apiKey ? "text-emerald-400" : "text-gray-600"}`}>
-        <span className={`h-1.5 w-1.5 rounded-full inline-block flex-shrink-0 ${cfg.apiKey ? "bg-emerald-400" : "bg-gray-600"}`} />
-        {cfg.apiKey
-          ? `已配置 ${PROVIDER_LABELS[cat.provider]} · ${cfg.modelName || presets[0]}`
-          : "未配置 API Key，将回退到全局模型/本地模板"}
+      <p className="text-[11px] flex items-center gap-1.5 text-gray-500">
+        <span className="h-1.5 w-1.5 rounded-full inline-block flex-shrink-0 bg-primary/70" />
+        {PROVIDER_LABELS[cat.provider]} · {cfg.modelName || presets[0]}
+        <span className="text-gray-600">（密钥由系统统一管理）</span>
       </p>
     </div>
   );
@@ -306,9 +270,6 @@ export default function RunParamsPanel({ onChange }: RunParamsPanelProps) {
     const next = plans.filter((p) => p.name !== selectedPlan);
     setPlans(next); savePlans(next); setSelectedPlan("");
   };
-
-  const textKey = getProviderConfig(text.configs, text.provider).apiKey;
-  const visualKey = getProviderConfig(visual.configs, visual.provider).apiKey;
 
   return (
     <div className="glass-panel p-5 flex flex-col gap-4">
@@ -396,12 +357,6 @@ export default function RunParamsPanel({ onChange }: RunParamsPanelProps) {
         </div>
       )}
 
-      {!collapsed && !textKey && !visualKey && (
-        <p className="text-[11px] flex items-center gap-1.5 text-gray-600">
-          <span className="h-1.5 w-1.5 rounded-full inline-block flex-shrink-0 bg-gray-600" />
-          未配置任何 API Key，将使用全局模型或本地模板运行
-        </p>
-      )}
     </div>
   );
 }

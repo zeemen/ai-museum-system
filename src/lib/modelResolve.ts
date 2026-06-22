@@ -1,9 +1,12 @@
 // Server-side model resolution. Precedence (user-first, decided 2026-06):
 //   1. Per-user run-params selection for the call's kind (文字/视觉), where kind
 //      is "visual" when the uploaded materials carry images, else "text".
+//      The user only picks provider + model; the API key is sourced server-side
+//      from the per-provider key store (admin/env) and never sent to the client.
 //   2. Admin global text/visual model (db.getModelSelection) as fallback.
 //   3. undefined → caller falls back to per-stage config / local mock.
 import { db } from "./db";
+import type { ApiKeyStore } from "./db";
 import type { ModelOverride, LLMImage } from "./agentRunner";
 import type { UploadedMaterial } from "./designMatchTypes";
 
@@ -34,12 +37,20 @@ export interface RunModelBody {
   apiBase?: string;
 }
 
-/** A config is usable only when provider + model + key are all present. */
-function toOverride(cfg?: RunModelConfigWire): ModelOverride | undefined {
-  if (cfg && cfg.provider && cfg.modelName && cfg.apiKey) {
-    return { provider: cfg.provider, modelName: cfg.modelName, apiKey: cfg.apiKey, apiBase: cfg.apiBase || undefined };
-  }
-  return undefined;
+/**
+ * Resolve a user-picked config into a usable override. The user supplies only
+ * provider + model; the API key is taken from an explicit body field (legacy /
+ * per-discipline override) or, failing that, from the server-side per-provider
+ * key store. Returns undefined when provider/model is missing or no key exists.
+ */
+function toOverride(cfg: RunModelConfigWire | undefined, keys: ApiKeyStore): ModelOverride | undefined {
+  if (!cfg || !cfg.provider || !cfg.modelName) return undefined;
+  const provider = cfg.provider;
+  const serverKey = keys[provider as keyof ApiKeyStore] as string | undefined;
+  const serverBase = keys[`${provider}_base` as keyof ApiKeyStore] as string | undefined;
+  const apiKey = cfg.apiKey || serverKey || "";
+  if (!apiKey) return undefined;
+  return { provider, modelName: cfg.modelName, apiKey, apiBase: cfg.apiBase || serverBase || undefined };
 }
 
 /**
@@ -50,10 +61,12 @@ export function resolveModelOverride(
   materials?: UploadedMaterial[]
 ): ModelOverride | undefined {
   const kind = materialsToImages(materials).length > 0 ? "visual" : "text";
+  const keys = db.getApiKeys();
 
   // 1. Per-user selection for this kind (fall back to legacy flat fields).
-  const legacy = toOverride({ provider: body.provider, modelName: body.modelName, apiKey: body.apiKey, apiBase: body.apiBase });
-  const user = toOverride(kind === "visual" ? body.visualModel : body.textModel) ?? legacy;
+  //    Key is sourced server-side from the per-provider store.
+  const legacy: RunModelConfigWire = { provider: body.provider, modelName: body.modelName, apiKey: body.apiKey, apiBase: body.apiBase };
+  const user = toOverride(kind === "visual" ? body.visualModel : body.textModel, keys) ?? toOverride(legacy, keys);
   if (user) return user;
 
   // 2. Admin global model for this kind.

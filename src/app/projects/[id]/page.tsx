@@ -11,7 +11,7 @@ import {
 import CurationConfigPanel, { CurationConfig } from "@/components/CurationConfigPanel";
 import ProjectInfoPanel from "@/components/ProjectInfoPanel";
 import ProjectFilesPanel, { UploadedFile } from "@/components/ProjectFilesPanel";
-import RunParamsPanel, { RunModels, runModelsHaveKey } from "@/components/RunParamsPanel";
+import RunParamsPanel, { RunModels, runModelsConfigured } from "@/components/RunParamsPanel";
 import CurationOutlineEditor, { CurationOutlineData } from "@/components/CurationOutlineEditor";
 import SpaceDesignPanel from "@/components/SpaceDesignPanel";
 import SpaceEnvironmentPanel from "@/components/SpaceEnvironmentPanel";
@@ -102,11 +102,12 @@ type VersionEntry = AgentOutput & {
   createdAt?: string;
 };
 
-/** Attach the per-user 文字/视觉 model selections to a request body (only those with a key). */
+/** Attach the per-user 文字/视觉 model selections to a request body (provider+model;
+ *  the API key is resolved server-side per provider). */
 function attachUserModels(body: Record<string, unknown>, rm: RunModels | null): void {
   if (!rm) return;
-  if (rm.text.apiKey) body.textModel = rm.text;
-  if (rm.visual.apiKey) body.visualModel = rm.visual;
+  if (rm.text.provider && rm.text.modelName) body.textModel = rm.text;
+  if (rm.visual.provider && rm.visual.modelName) body.visualModel = rm.visual;
 }
 
 export default function ProjectDashboard({ params }: { params: Promise<{ id: string }> }) {
@@ -1004,7 +1005,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     materials: unknown[],
     applyConfig: (config: T) => void
   ) => {
-    if (!runModelsHaveKey(runParams)) {
+    if (!runModelsConfigured(runParams)) {
       setLogs(p => [...p, `[${disciplineId}·AI匹配] 未配置模型 API Key，无法匹配`]);
       return;
     }
@@ -1359,7 +1360,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                       </span>
                     </div>
 
-                    {!runModelsHaveKey(runParams) && (
+                    {!runModelsConfigured(runParams) && (
                       <div className="flex items-start gap-2.5 mx-5 mt-4 px-4 py-3 rounded-lg bg-amber-500/10 border border-amber-500/25 text-sm text-amber-300">
                         <AlertCircle className="h-4 w-4 flex-shrink-0 mt-0.5" />
                         <span>左侧&quot;运行参数设置&quot;未填写 API Key，将使用<strong>本地预设模板</strong>（Mock 模式）。如需 AI 真实生成，请先配置供应商和 Key。</span>
@@ -1525,7 +1526,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   onAdvise={runPrefaceAdviseSSE}
                   advising={prefaceAdvising}
                   adviseRationale={prefaceAdviseRationale}
-                  canOptimize={runModelsHaveKey(runParams)}
+                  canOptimize={runModelsConfigured(runParams)}
                   optimizing={prefaceOptimizing}
                   optimizeStreaming={prefaceOptimizeStreaming}
                   optimizeResult={prefaceOptimizeResult}
@@ -1543,7 +1544,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   saving={savingTitleDesign}
                   onChange={setTitleDesignConfig}
                   onSave={handleSaveTitleDesign}
-                  canOptimize={runModelsHaveKey(runParams)}
+                  canOptimize={runModelsConfigured(runParams)}
                   optimizingKey={titleOptimizingKey}
                   optimizeStreaming={titleOptimizeStreaming}
                   optimizeResult={titleOptimizeResult}
@@ -1614,7 +1615,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                 ceilingConfig={ceilingDesignConfig}
                 lightingConfig={lightingDesignConfig}
                 multimediaConfig={multimediaDesignConfig}
-                canSynth={runModelsHaveKey(runParams)}
+                canSynth={runModelsConfigured(runParams)}
                 synthOut={synthOut}
                 synthRunningKey={synthRunningKey}
                 synthStreaming={synthStreaming}

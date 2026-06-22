@@ -32,6 +32,20 @@ export interface ApiKeyStore {
   deepseek_model?: string;
   kimi_model?: string;
   qwen_model?: string;
+  // Global model selection by purpose. "text" = text-only calls,
+  // "visual" = calls whose uploaded materials contain images (multimodal).
+  text_model_provider?: string;
+  text_model_name?: string;
+  visual_model_provider?: string;
+  visual_model_name?: string;
+}
+
+// Resolved global model selection for a given purpose.
+export interface ModelSelection {
+  provider: string;
+  model: string;
+  apiKey: string;
+  apiBase: string;
 }
 
 // Define the root paths
@@ -590,6 +604,19 @@ export const db = {
   // values stored in db.json, so secrets can be supplied via env in production.
   getApiKeys(): ApiKeyStore {
     return { ...readDb().api_keys, ...envApiKeys() };
+  },
+
+  // Resolve the global text/visual model selection into provider + model +
+  // credentials. Returns null if that purpose has not been fully configured.
+  getModelSelection(kind: "text" | "visual"): ModelSelection | null {
+    const keys = this.getApiKeys();
+    const provider = (kind === "text" ? keys.text_model_provider : keys.visual_model_provider) ?? "";
+    const model = (kind === "text" ? keys.text_model_name : keys.visual_model_name) ?? "";
+    if (!provider || !model) return null;
+    const apiKey = (keys[provider as keyof ApiKeyStore] as string | undefined) ?? "";
+    const apiBase = (keys[`${provider}_base` as keyof ApiKeyStore] as string | undefined) ?? "";
+    if (!apiKey) return null;
+    return { provider, model, apiKey, apiBase };
   },
 
   // Per-provider key source for the admin UI (never exposes the secret value).

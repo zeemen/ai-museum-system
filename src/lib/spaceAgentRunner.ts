@@ -1,6 +1,7 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { getMethodology } from "./methodologies";
+import { materialsToImages } from "./modelResolve";
 import { errorMessage } from "./errors";
 import type { CurationData, CurationArea, CurationUnit, CurationSubPartition, CurationExhibit } from "./curationTypes";
 import type { AreaSizeConfig } from "./areaSizeTypes";
@@ -540,10 +541,16 @@ export async function runSpaceSubAgent(
       ? `${systemPrompt}\n\n【专业方法论（务必内化并贯穿全程）】\n${methodology}`
       : systemPrompt;
 
+    const disciplineMaterials =
+      disciplineId === "exhibit_design" ? exhibitConfig?.materials
+      : disciplineId === "wall_design" ? wallConfig?.materials
+      : disciplineId === "lighting_design" ? lightingConfig?.materials
+      : disciplineId === "digital_design" ? multimediaConfig?.materials
+      : undefined;
     const responseText = await callLLM(
       effectiveProvider, effectiveModel,
       systemPromptFinal, finalUserPrompt,
-      0.7, 12000, effectiveKeys, onToken
+      0.7, 12000, effectiveKeys, onToken, materialsToImages(disciplineMaterials)
     );
 
     let jsonStr = responseText.trim();

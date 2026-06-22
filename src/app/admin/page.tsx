@@ -14,6 +14,20 @@ const MODEL_PRESETS: Record<string, string[]> = {
   qwen: ["qwen-max", "qwen-plus", "qwen-turbo"],
 };
 
+// Multimodal (vision-capable) model presets for the global 视觉模型 selector.
+const VISION_MODEL_PRESETS: Record<string, string[]> = {
+  gemini: ["gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"],
+  openai: ["gpt-4o", "gpt-4o-mini"],
+  qwen: ["qwen-vl-max", "qwen-vl-plus"],
+  kimi: ["moonshot-v1-8k-vision-preview"],
+  deepseek: [],
+};
+
+const MODEL_PURPOSE_ROWS = [
+  { kind: "text", label: "文字模型", pp: "text_model_provider", mp: "text_model_name", presets: MODEL_PRESETS },
+  { kind: "visual", label: "视觉模型", pp: "visual_model_provider", mp: "visual_model_name", presets: VISION_MODEL_PRESETS },
+] as const;
+
 const PROVIDER_LABELS: Record<string, string> = {
   gemini: "Google Gemini",
   openai: "OpenAI",
@@ -223,6 +237,47 @@ export default function AdminDashboard() {
                 <div className="border-b border-white/5 pb-3">
                   <h3 className="text-base font-bold text-white">大模型供应商配置</h3>
                   <p className="text-sm text-gray-500 mt-1">设置各供应商的 API 密钥、接口地址和默认模型。未配置 API 密钥时将自动降级使用本地 Mock 模版。</p>
+                </div>
+
+                {/* 全局模型用途：文字模型 / 视觉模型 */}
+                <div className="rounded-xl border border-white/10 bg-white/2 p-4 flex flex-col gap-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-white">全局模型用途</h4>
+                    <p className="text-[11px] text-gray-500 mt-0.5">
+                      「文字模型」用于纯文本调用；「视觉模型」用于上传资料含图片 / 图纸的调用（须选多模态模型）。运行时凭证取所选供应商的 API Key。
+                    </p>
+                  </div>
+                  {MODEL_PURPOSE_ROWS.map((row) => {
+                    const prov = keys[row.pp] ?? "";
+                    return (
+                      <div key={row.kind} className="grid grid-cols-[64px_1fr_1.4fr] items-center gap-2">
+                        <span className="text-xs font-semibold text-gray-300">{row.label}</span>
+                        <select
+                          value={prov}
+                          onChange={(e) => setKeys({ ...keys, [row.pp]: e.target.value, [row.mp]: "" })}
+                          className="px-2 py-1.5 text-sm rounded-lg bg-background border border-gray-800 text-white focus:outline-none focus:border-primary/50"
+                        >
+                          <option value="">选择供应商</option>
+                          {(["gemini", "openai", "deepseek", "kimi", "qwen"] as const).map((p) => (
+                            <option key={p} value={p}>{PROVIDER_LABELS[p]}</option>
+                          ))}
+                        </select>
+                        <input
+                          list={`${row.kind}-model-presets`}
+                          value={keys[row.mp] ?? ""}
+                          onChange={(e) => setKeys({ ...keys, [row.mp]: e.target.value })}
+                          placeholder={prov ? "选择或输入模型名称" : "请先选择供应商"}
+                          disabled={!prov}
+                          className="px-2 py-1.5 text-sm rounded-lg bg-background border border-gray-800 text-white focus:outline-none focus:border-primary/50 disabled:opacity-40"
+                        />
+                        <datalist id={`${row.kind}-model-presets`}>
+                          {(row.presets[prov as keyof typeof row.presets] ?? []).map((m) => (
+                            <option key={m} value={m} />
+                          ))}
+                        </datalist>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 <div className="flex flex-col gap-5">

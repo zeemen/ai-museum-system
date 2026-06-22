@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { runPrefaceOptimize } from "@/lib/prefaceRunner";
-import { AgentStreamCallback, ModelOverride } from "@/lib/agentRunner";
+import { AgentStreamCallback } from "@/lib/agentRunner";
+import { resolveModelOverride } from "@/lib/modelResolve";
 
 export async function POST(
   req: NextRequest,
@@ -8,12 +9,9 @@ export async function POST(
 ) {
   const { id } = await params;
   const body = await req.json();
-  const { config, provider, modelName, apiKey, apiBase } = body;
+  const { config } = body;
 
-  const modelOverride: ModelOverride | undefined =
-    provider && modelName && apiKey
-      ? { provider, modelName, apiKey, apiBase: apiBase ?? undefined }
-      : undefined;
+  const modelOverride = resolveModelOverride(body);
 
   const encoder = new TextEncoder();
 

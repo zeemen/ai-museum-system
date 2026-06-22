@@ -22,7 +22,9 @@ interface CeilingDesignPanelProps {
   canAutoMatch?: boolean;
 }
 
-const UPLOAD_ACCEPT = ".txt,.md,.markdown,.json,.csv,.text";
+const UPLOAD_ACCEPT = ".txt,.md,.markdown,.json,.csv,.text,.png,.jpg,.jpeg,.webp";
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 图片上限 4MB
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp)$/i;
 const CAT_LABEL: Record<CeilingCat, string> = { modern: "现代", traditional: "传统", neo: "仿古" };
 const CAT_CLS: Record<CeilingCat, string> = {
   modern: "bg-blue-500/12 text-blue-300",
@@ -172,13 +174,21 @@ export default function CeilingDesignPanel({
       alert("暂仅支持 .txt / .md / .json / .csv 等文本文件。");
       return;
     }
+    const isImage = file.type.startsWith("image/") || IMAGE_EXT_RE.test(file.name);
+    if (isImage && file.size > MAX_IMAGE_BYTES) {
+      alert("图片过大，请上传小于 4MB 的图片。");
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      const next: UploadedMaterial = { name: file.name, text: String(reader.result ?? "") };
+      const next: UploadedMaterial = isImage
+        ? { name: file.name, text: "", imageBase64: String(reader.result ?? ""), mimeType: file.type || "image/png" }
+        : { name: file.name, text: String(reader.result ?? "") };
       onChange({ ...config, materials: [...materials, next] });
     };
     reader.onerror = () => alert("文件读取失败，请重试或改为粘贴内容。");
-    reader.readAsText(file);
+    if (isImage) reader.readAsDataURL(file);
+    else reader.readAsText(file);
   };
 
   const removeMaterial = (idx: number) => {
@@ -277,7 +287,7 @@ export default function CeilingDesignPanel({
                   <div key={i} className="flex items-center gap-2 px-2 py-1 rounded bg-black/20 border border-white/5">
                     <FileText className="h-3 w-3 text-amber-400 flex-shrink-0" />
                     <span className="text-[13px] text-gray-200 flex-1 truncate">{m.name}</span>
-                    <span className="text-xs text-gray-400">{m.text.length} 字</span>
+                    <span className="text-xs text-gray-400">{m.imageBase64 ? "图片" : `${m.text.length} 字`}</span>
                     <button type="button" onClick={() => removeMaterial(i)} className="text-gray-400 hover:text-red-400">
                       <X className="h-3 w-3" />
                     </button>

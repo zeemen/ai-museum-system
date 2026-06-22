@@ -1,6 +1,7 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { buildHierarchyText } from "./spaceAgentRunner";
+import { materialsToImages } from "./modelResolve";
 import type { AreaSizeConfig } from "./areaSizeTypes";
 import type { SpaceConditionConfig } from "./spaceConditionOptions";
 import type { ArchConditionConfig } from "./archConditionOptions";
@@ -171,7 +172,7 @@ ${skeleton}`;
   const responseText = await callLLM(
     modelOverride.provider, modelOverride.modelName,
     systemPrompt, userPrompt,
-    0.4, 8000, effectiveKeys, onToken
+    0.4, 8000, effectiveKeys, onToken, materialsToImages(materials)
   );
 
   let jsonStr = responseText.trim();

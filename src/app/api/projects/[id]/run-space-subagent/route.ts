@@ -1,6 +1,8 @@
 import { NextRequest } from "next/server";
 import { runSpaceSubAgent, DisciplineId } from "@/lib/spaceAgentRunner";
-import { AgentStreamCallback, ModelOverride } from "@/lib/agentRunner";
+import { AgentStreamCallback } from "@/lib/agentRunner";
+import { resolveModelOverride } from "@/lib/modelResolve";
+import type { UploadedMaterial } from "@/lib/designMatchTypes";
 import { errorMessage } from "@/lib/errors";
 
 export async function POST(
@@ -9,7 +11,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const body = await req.json();
-  const { disciplineId, provider, modelName, apiKey, apiBase, areaConfig, spaceCondition, archCondition, styleDescConfig, exhibitConfig, wallConfig, lightingConfig, multimediaConfig, styleDescText } = body;
+  const { disciplineId, areaConfig, spaceCondition, archCondition, styleDescConfig, exhibitConfig, wallConfig, lightingConfig, multimediaConfig, styleDescText } = body;
 
   if (!disciplineId) {
     return new Response(JSON.stringify({ error: "disciplineId is required." }), {
@@ -18,10 +20,14 @@ export async function POST(
     });
   }
 
-  const modelOverride: ModelOverride | undefined =
-    provider && modelName && apiKey
-      ? { provider, modelName, apiKey, apiBase: apiBase ?? undefined }
-      : undefined;
+  // Materials for the active discipline decide text vs visual model.
+  const disciplineMaterials: UploadedMaterial[] | undefined =
+    disciplineId === "exhibit_design" ? exhibitConfig?.materials
+    : disciplineId === "wall_design" ? wallConfig?.materials
+    : disciplineId === "lighting_design" ? lightingConfig?.materials
+    : disciplineId === "digital_design" ? multimediaConfig?.materials
+    : undefined;
+  const modelOverride = resolveModelOverride(body, disciplineMaterials);
 
   const encoder = new TextEncoder();
 

@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { runPromptArea } from "@/lib/promptAgentRunner";
-import { AgentStreamCallback, ModelOverride } from "@/lib/agentRunner";
+import { AgentStreamCallback } from "@/lib/agentRunner";
+import { resolveModelOverride } from "@/lib/modelResolve";
 
 export async function POST(
   req: NextRequest,
@@ -8,7 +9,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const body = await req.json();
-  const { areaId, provider, modelName, apiKey, apiBase } = body;
+  const { areaId } = body;
 
   if (!areaId) {
     return new Response(JSON.stringify({ error: "areaId is required." }), {
@@ -17,10 +18,7 @@ export async function POST(
     });
   }
 
-  const modelOverride: ModelOverride | undefined =
-    provider && modelName && apiKey
-      ? { provider, modelName, apiKey, apiBase: apiBase ?? undefined }
-      : undefined;
+  const modelOverride = resolveModelOverride(body);
 
   const encoder = new TextEncoder();
 

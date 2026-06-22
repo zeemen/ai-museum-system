@@ -12,6 +12,11 @@ import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 export interface UploadedMaterial {
   name: string;
   text: string;
+  // For image materials (png/jpg/jpeg/webp): base64 payload (with or without
+  // the `data:<mime>;base64,` prefix) + mime type. When present the call is
+  // routed to the multimodal "visual" model and the image is sent to it.
+  imageBase64?: string;
+  mimeType?: string;
 }
 
 // 单个配置组的描述：字段名、中文标题、最大可选数、菜单库选项。

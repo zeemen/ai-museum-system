@@ -209,6 +209,19 @@ async function readOpenAIStream(response: Response, onToken: (chunk: string) => 
   return fullText;
 }
 
+export interface LLMImage {
+  base64: string;   // raw base64 or a full `data:<mime>;base64,...` URL
+  mimeType: string; // e.g. "image/png"
+}
+
+function stripDataUrlPrefix(b64: string): string {
+  const idx = b64.indexOf("base64,");
+  return idx >= 0 ? b64.slice(idx + 7) : b64;
+}
+function toImageDataUrl(img: LLMImage): string {
+  return img.base64.startsWith("data:") ? img.base64 : `data:${img.mimeType};base64,${img.base64}`;
+}
+
 export async function callLLM(
   provider: string,
   model: string,
@@ -217,8 +230,10 @@ export async function callLLM(
   temperature: number,
   maxTokens: number,
   apiKeys: ApiKeyStore,
-  onToken?: (chunk: string) => void
+  onToken?: (chunk: string) => void,
+  images?: LLMImage[]
 ): Promise<string> {
+  const imgs = images ?? [];
   const apiKey = (apiKeys as Record<string, string | undefined>)[provider];
 
   if (!apiKey) {
@@ -230,6 +245,11 @@ export async function callLLM(
   if (provider === "gemini") {
     const base = customBase ?? DEFAULT_API_BASES.gemini;
 
+    const geminiParts: Array<Record<string, unknown>> = [
+      { text: `System Instruction: ${systemPrompt}\n\nUser Input:\n${userPrompt}` },
+      ...imgs.map((img) => ({ inline_data: { mime_type: img.mimeType, data: stripDataUrlPrefix(img.base64) } })),
+    ];
+
     if (onToken) {
       const url = `${base}/v1beta/models/${model}:streamGenerateContent?key=${apiKey}&alt=sse`;
       const response = await fetch(url, {
@@ -237,7 +257,7 @@ export async function callLLM(
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [
-            { role: "user", parts: [{ text: `System Instruction: ${systemPrompt}\n\nUser Input:\n${userPrompt}` }] },
+            { role: "user", parts: geminiParts },
           ],
           generationConfig: { temperature, maxOutputTokens: maxTokens },
         }),
@@ -255,7 +275,7 @@ export async function callLLM(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [
-          { role: "user", parts: [{ text: `System Instruction: ${systemPrompt}\n\nUser Input:\n${userPrompt}` }] },
+          { role: "user", parts: geminiParts },
         ],
         generationConfig: { temperature, maxOutputTokens: maxTokens },
       }),
@@ -292,7 +312,15 @@ export async function callLLM(
       model,
       messages: [
         { role: "system", content: systemPrompt },
-        { role: "user", content: userPrompt },
+        {
+          role: "user",
+          content: imgs.length
+            ? [
+                { type: "text", text: userPrompt },
+                ...imgs.map((img) => ({ type: "image_url", image_url: { url: toImageDataUrl(img) } })),
+              ]
+            : userPrompt,
+        },
       ],
       temperature,
       max_tokens: maxTokens,

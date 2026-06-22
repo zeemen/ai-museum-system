@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { runSubAgentAutoMatch } from "@/lib/designAutoMatch";
-import { AgentStreamCallback, ModelOverride } from "@/lib/agentRunner";
+import { AgentStreamCallback } from "@/lib/agentRunner";
+import { resolveModelOverride } from "@/lib/modelResolve";
 import { errorMessage } from "@/lib/errors";
 
 // AI 智能匹配各子分区配置参数，支持 04 展示设计全部 4 个子 Agent
@@ -12,7 +13,7 @@ export async function POST(
   const { id } = await params;
   const body = await req.json();
   const {
-    disciplineId, provider, modelName, apiKey, apiBase,
+    disciplineId,
     areaConfig, spaceCondition, archCondition, styleDescConfig,
     materials, styleDescText,
   } = body;
@@ -24,10 +25,7 @@ export async function POST(
     });
   }
 
-  const modelOverride: ModelOverride | undefined =
-    provider && modelName && apiKey
-      ? { provider, modelName, apiKey, apiBase: apiBase ?? undefined }
-      : undefined;
+  const modelOverride = resolveModelOverride(body, materials);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({

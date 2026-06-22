@@ -42,9 +42,14 @@ export async function POST(
     }
   }
 
+  // Global 文字模型 takes priority for this text-only stage (credentials from
+  // admin-configured keys). Falls back to per-run / user-preference selection.
+  const globalText = db.getModelSelection("text");
+  let modelOverride: ModelOverride | undefined = globalText
+    ? { provider: globalText.provider, modelName: globalText.model, apiKey: globalText.apiKey, apiBase: globalText.apiBase || undefined }
+    : undefined;
   // Admin can supply their own apiKey; users always use admin-configured DB key
-  let modelOverride: ModelOverride | undefined;
-  if (effectiveProvider && effectiveModel) {
+  if (!modelOverride && effectiveProvider && effectiveModel) {
     const resolvedApiKey = (isAdmin && apiKey) ? apiKey : dbKeys[effectiveProvider];
     if (resolvedApiKey) {
       modelOverride = {

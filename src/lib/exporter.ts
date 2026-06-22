@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle } from "docx";
+import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
 import * as XLSX from "xlsx";
 import { buildPromptRows, type BuildRowsParams } from "./promptAssembler";
 import { spKey, SpSynthResult, loadConfigs } from "./promptSubPartitionRunner";

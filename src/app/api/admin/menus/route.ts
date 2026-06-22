@@ -10,7 +10,7 @@ interface OptionMenuBody {
   sortOrder?: number | string;
 }
 
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     return NextResponse.json(db.getOptionMenus());
   } catch (err: unknown) {

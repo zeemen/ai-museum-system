@@ -335,7 +335,7 @@ export function initDb() {
       if (updated) {
         fs.writeFileSync(DB_FILE, JSON.stringify(current, null, 2), "utf-8");
       }
-    } catch (e) {
+    } catch {
       // Re-create if corrupt
       fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_DB, null, 2), "utf-8");
     }
@@ -348,7 +348,7 @@ export function readDb(): DatabaseSchema {
   try {
     const content = fs.readFileSync(DB_FILE, "utf-8");
     return JSON.parse(content);
-  } catch (e) {
+  } catch {
     return INITIAL_DB;
   }
 }

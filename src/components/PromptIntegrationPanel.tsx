@@ -424,7 +424,7 @@ export default function PromptIntegrationPanel({
   const [collapsedAreas, setCollapsedAreas]       = useState<Set<string>>(new Set());
   const [collapsedUnits, setCollapsedUnits]       = useState<Set<string>>(new Set());
 
-  const areas: CurationArea[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = useMemo(() => curationData?.areas ?? [], [curationData]);
 
   const configs: DesignConfigs = useMemo(() => ({
     exhibitionStyle, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
@@ -463,9 +463,9 @@ export default function PromptIntegrationPanel({
   };
 
   const toggleArea = (id: string) =>
-    setCollapsedAreas(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    setCollapsedAreas(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const toggleUnit = (id: string) =>
-    setCollapsedUnits(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    setCollapsedUnits(p => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   return (
     <div className="flex flex-col gap-4">

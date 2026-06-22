@@ -250,7 +250,7 @@ function designWords(d: LevelDesign) {
 export function buildBoardPrompt(board: TitleBoard, config: TitleDesignConfig, view: Exclude<TitleView, "series">): { cn: string; en: string } {
   const d = board.design;
   const tier = MAT_TIERS[config.sys.matTier];
-  const { craft, font, layout, mount, decor, lighting, graphic, colorTemp, density } = designWords(d);
+  const { craft, font, layout, mount, lighting, graphic, colorTemp, density } = designWords(d);
   const [w, h] = d.size;
   const cnTitle = board.titleCn || "(主题词)";
   const enTitle = board.titleEn || board.titleCn || "(title)";

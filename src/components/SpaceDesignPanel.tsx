@@ -191,7 +191,6 @@ function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaO
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function SpaceDesignPanel({
-  projectId,
   curationData,
   spaceOut,
   defaultRunParams,
@@ -235,7 +234,6 @@ export default function SpaceDesignPanel({
   const curationAreas: CurationArea[] = curationData?.areas ?? [];
   const discipline = DISPLAY_DISCIPLINES.find(d => d.id === activeDiscipline)!;
   const colorCls   = DISCIPLINE_COLORS[discipline.color];
-  const ringCls    = DISCIPLINE_RING[discipline.color];
 
   const getOverrideForDiscipline = (id: string): RunParams | undefined => {
     const ov = overrides[id];

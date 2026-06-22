@@ -49,7 +49,7 @@ import { buildDefaultLightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
 import { buildDefaultMultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
 import type { CurationData, CurationArea } from "@/lib/curationTypes";
-import type { Project, AgentTask, AgentOutput, FileAsset, OutputVersion } from "@/lib/db";
+import type { Project, AgentTask, AgentOutput, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 
 /**
@@ -101,23 +101,6 @@ type VersionEntry = AgentOutput & {
   comment?: string;
   createdAt?: string;
 };
-
-/** Untrusted SSE event payload parsed from an agent stream line. */
-interface AgentSSEEvent {
-  type: "log" | "chunk" | "done" | "error";
-  text?: string;
-  msg?: string;
-  disciplineId?: string;
-  key?: string;
-  /** Heterogeneous per-branch payloads; narrowed / cast at read sites. */
-  areas?: unknown;
-  spOutput?: unknown;
-  config?: unknown;
-  rationale?: string;
-  usedLLM?: boolean;
-  cn?: string;
-  en?: string;
-}
 
 export default function ProjectDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -177,7 +160,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   // Run params (model override from panel)
   const [runParams, setRunParams] = useState<RunParams | null>(null);
   const [savingCuration, setSavingCuration] = useState(false);
-  const [lastRunStage, setLastRunStage] = useState<string | null>(null);
+  const [, setLastRunStage] = useState<string | null>(null);
   const [streamingText, setStreamingText] = useState<string>("");
   const [runningDiscipline, setRunningDiscipline] = useState<string | null>(null);
   const [globalStyleDesc, setGlobalStyleDesc] = useState<string>("");
@@ -389,6 +372,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
   useEffect(() => {
     fetchProjectData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refetch only when project id changes
   }, [id]);
 
   // Curation stage config state

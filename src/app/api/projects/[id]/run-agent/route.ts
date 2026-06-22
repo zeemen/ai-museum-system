@@ -21,7 +21,7 @@ export async function POST(
 
   const curationParams: CurationParams | undefined =
     stage === "curation" && hallTypes && hallTypes.length > 0
-      ? { hallTypes, hallSubtypes, hallThemes, areaCount: areaCount ?? 3, unitCounts: unitCounts ?? [], subPartitionCounts: subPartitionCounts ?? [], styleDesc: styleDesc ?? undefined, autoStructure: !!autoStructure, existingOutline: existingOutline ?? undefined, reviseWeight: typeof reviseWeight === "number" ? reviseWeight : undefined }
+      ? { hallTypes, hallSubtypes: hallSubtypes ?? [], hallThemes: hallThemes ?? [], areaCount: areaCount ?? 3, unitCounts: unitCounts ?? [], subPartitionCounts: subPartitionCounts ?? [], styleDesc: styleDesc ?? undefined, autoStructure: !!autoStructure, existingOutline: existingOutline ?? undefined, reviseWeight: typeof reviseWeight === "number" ? reviseWeight : undefined }
       : undefined;
 
   const spaceStyleDesc: string | undefined =

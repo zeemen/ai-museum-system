@@ -105,10 +105,16 @@ ${existingOutline!.trim()}
     projectInfoLines.push("");
   }
 
+  const venueLines = [
+    `- 展馆大类 (多选): ${hallTypes.join(", ")}`,
+    hallSubtypes && hallSubtypes.length ? `- 子类型 (多选): ${hallSubtypes.join(", ")}` : null,
+    hallThemes && hallThemes.length ? `- 内容主题聚焦: ${hallThemes.join(", ")}` : null,
+  ].filter(Boolean).join("\n");
+
   return `你是一个资深的展馆展陈设计策划总监。请为我策划一个展馆的规划设计大纲。
 
 ${projectInfoLines.join("\n")}${reviseBlock}【策划参数设定】:
-- 展馆大类 (多选): ${hallTypes.join(", ")}${hallSubtypes && hallSubtypes.length ? `\n- 子类型 (多选): ${hallSubtypes.join(", ")}` : ""}${hallThemes && hallThemes.length ? `\n- 内容主题聚焦: ${hallThemes.join(", ")}` : ""}
+${venueLines}
 ${structureSpec}
 ${styleDesc ? `- 整体风格细节描述（用于指导空间美学方向）: ${styleDesc}\n` : ""}
 【生成要求】:

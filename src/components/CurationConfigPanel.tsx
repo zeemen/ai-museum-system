@@ -219,7 +219,7 @@ export default function CurationConfigPanel({
         <p className="text-sm text-gray-500 mb-4 leading-relaxed">
           按功能定位与内容属性选择展馆大类，再细选子分类与内容主题。空间美学及展区风格将在后续阶段单独配置。
         </p>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {Object.entries(VENUES).map(([venue, cfg]) => {
             const isExpanded = !!expandedTypes[venue];
             const venueChecked = selectedVenues.includes(venue);

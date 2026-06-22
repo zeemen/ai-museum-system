@@ -359,6 +359,33 @@ export function writeDb(db: DatabaseSchema) {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf-8");
 }
 
+// Providers whose secrets/connection settings can be supplied via environment.
+const API_PROVIDERS = ["openai", "gemini", "deepseek", "kimi", "qwen"] as const;
+type ApiProvider = (typeof API_PROVIDERS)[number];
+
+// Per-provider source for a resolved API key, used by the admin UI.
+export type ApiKeySource = "env" | "db" | "none";
+export type ApiKeyStatus = Record<ApiProvider, { source: ApiKeySource; configured: boolean }>;
+
+function envValue(name: string): string | undefined {
+  const v = process.env[name];
+  return v && v.trim() !== "" ? v.trim() : undefined;
+}
+
+// Build a partial ApiKeyStore from environment variables.
+// Convention: <PROVIDER>_API_KEY and <PROVIDER>_API_BASE (e.g. QWEN_API_KEY).
+// Only defined, non-empty values are included so env strictly overlays db.
+function envApiKeys(): Partial<ApiKeyStore> {
+  const overlay: Partial<ApiKeyStore> = {};
+  for (const p of API_PROVIDERS) {
+    const key = envValue(`${p.toUpperCase()}_API_KEY`);
+    if (key) overlay[p] = key;
+    const base = envValue(`${p.toUpperCase()}_API_BASE`);
+    if (base) overlay[`${p}_base` as keyof ApiKeyStore] = base;
+  }
+  return overlay;
+}
+
 // High-level DAO methods
 export const db = {
   // Projects
@@ -559,8 +586,23 @@ export const db = {
   },
 
   // API Keys
-  getApiKeys() {
-    return readDb().api_keys;
+  // Resolved keys for runtime use. Environment variables take precedence over
+  // values stored in db.json, so secrets can be supplied via env in production.
+  getApiKeys(): ApiKeyStore {
+    return { ...readDb().api_keys, ...envApiKeys() };
+  },
+
+  // Per-provider key source for the admin UI (never exposes the secret value).
+  getApiKeyStatus(): ApiKeyStatus {
+    const stored = readDb().api_keys;
+    const env = envApiKeys();
+    const status = {} as ApiKeyStatus;
+    for (const p of API_PROVIDERS) {
+      if (env[p]) status[p] = { source: "env", configured: true };
+      else if (stored[p] && stored[p] !== "") status[p] = { source: "db", configured: true };
+      else status[p] = { source: "none", configured: false };
+    }
+    return status;
   },
 
   saveApiKeys(keys: Partial<ApiKeyStore>) {

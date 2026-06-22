@@ -29,6 +29,7 @@ export default function AdminDashboard() {
 
   // Settings state
   const [keys, setKeys] = useState<Record<string, string>>({});
+  const [keyStatus, setKeyStatus] = useState<Record<string, { source: "env" | "db" | "none"; configured: boolean }>>({});
   const [configs, setConfigs] = useState<any[]>([]);
   const [menus, setMenus] = useState<any[]>([]);
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
@@ -46,6 +47,7 @@ export default function AdminDashboard() {
       const configRes = await fetch("/api/admin/config");
       const configData = await configRes.json();
       setKeys(configData.keys || {});
+      setKeyStatus(configData.keyStatus || {});
       setConfigs(configData.configs || []);
 
       const menuRes = await fetch("/api/admin/menus");
@@ -229,10 +231,28 @@ export default function AdminDashboard() {
                       !!customProviders[provider] ||
                       (currentModel !== "" && !presets.includes(currentModel));
                     const keyVisible = !!showKeys[provider];
+                    const status = keyStatus[provider];
 
                     return (
                       <div key={provider} className="p-4 rounded-xl bg-white/2 border border-white/5 flex flex-col gap-3">
-                        <span className="text-sm font-bold text-primary">{PROVIDER_LABELS[provider]}</span>
+                        <span className="text-sm font-bold text-primary flex items-center gap-2">
+                          {PROVIDER_LABELS[provider]}
+                          {status?.source === "env" && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                              环境变量
+                            </span>
+                          )}
+                          {status?.source === "db" && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-400 border border-sky-500/20">
+                              数据库已配置
+                            </span>
+                          )}
+                          {status?.source === "none" && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/5 text-gray-500 border border-white/10">
+                              未配置
+                            </span>
+                          )}
+                        </span>
 
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                           {/* API Key */}
@@ -241,7 +261,13 @@ export default function AdminDashboard() {
                             <div className="relative">
                               <input
                                 type={keyVisible ? "text" : "password"}
-                                placeholder={provider === "gemini" ? "AIzaSy..." : "sk-..."}
+                                placeholder={
+                                  status?.configured
+                                    ? "已配置（已隐藏）— 输入可覆盖"
+                                    : provider === "gemini"
+                                    ? "AIzaSy..."
+                                    : "sk-..."
+                                }
                                 value={keys[provider] ?? ""}
                                 onChange={(e) => setKeys({ ...keys, [provider]: e.target.value })}
                                 className="w-full px-3 py-1.5 pr-8 text-sm rounded-lg bg-background border border-gray-800 text-white focus:outline-none focus:border-primary/50"
@@ -254,6 +280,11 @@ export default function AdminDashboard() {
                                 {keyVisible ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
                               </button>
                             </div>
+                            {status?.source === "env" && (
+                              <span className="text-[10px] text-emerald-400/80">
+                                运行时使用环境变量，此处填写不会生效
+                              </span>
+                            )}
                           </div>
 
                           {/* API Base URL */}

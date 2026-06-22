@@ -1,16 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getIronSession } from "iron-session";
 import type { SessionData } from "@/lib/session";
-
-const SESSION_OPTIONS = {
-  cookieName: "museum_session",
-  password: process.env.SESSION_SECRET ?? "museum-ai-system-default-secret-key-32chars",
-  cookieOptions: {
-    secure: process.env.NODE_ENV === "production",
-    httpOnly: true,
-    sameSite: "lax" as const,
-  },
-};
+import { SESSION_OPTIONS } from "@/lib/sessionConfig";
 
 const PUBLIC_PATHS = ["/login", "/api/auth/login"];
 const ADMIN_API_PATHS = ["/api/admin/"];

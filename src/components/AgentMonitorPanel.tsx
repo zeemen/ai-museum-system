@@ -45,6 +45,7 @@ export default function AgentMonitorPanel({
 
   // Expand automatically when a run starts
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync UI to isRunning prop change
     if (isRunning) setCollapsed(false);
   }, [isRunning]);
 

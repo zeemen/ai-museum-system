@@ -50,6 +50,7 @@ export default function UserManagementPage() {
     }
   }
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- initial data fetch on mount
   useEffect(() => { fetchUsers(); }, []);
 
   async function handleCreate(e: FormEvent) {

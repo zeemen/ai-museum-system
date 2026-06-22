@@ -35,6 +35,7 @@ export default function MasterDesignEditPanel({
   const [openSps,   setOpenSps]   = useState<Record<string, boolean>>({});
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync local editable copy to incoming prop
     if (areas) setLocal(areas);
   }, [areas]);
 

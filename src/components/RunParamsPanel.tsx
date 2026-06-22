@@ -92,6 +92,7 @@ export default function RunParamsPanel({ onChange }: RunParamsPanelProps) {
   const [selectedPlan, setSelectedPlan] = useState("");
 
   useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- SSR-safe init from localStorage on mount */
     const stored = loadStored();
     setProvider(stored.provider);
     setConfigs(stored.configs);
@@ -103,6 +104,7 @@ export default function RunParamsPanel({ onChange }: RunParamsPanelProps) {
       setCustomModelInput(cfg.modelName);
     }
     onChange({ provider: stored.provider, ...cfg });
+    /* eslint-enable react-hooks/set-state-in-effect */
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

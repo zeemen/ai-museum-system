@@ -16,6 +16,7 @@ export default function StyleDescPanel({ value, onChange }: StyleDescPanelProps)
 
   // Reset chips when value is cleared externally
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset chips when value cleared externally
     if (!value) setActivePresetIds([]);
   }, [value]);
 

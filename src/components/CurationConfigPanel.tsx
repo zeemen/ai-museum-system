@@ -90,6 +90,7 @@ export default function CurationConfigPanel({
 
   // Sync unitCounts length with areaCount
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync array length to areaCount prop
     setUnitCounts((prev) => {
       if (prev.length === areaCount) return prev;
       const next = [...prev];
@@ -100,6 +101,7 @@ export default function CurationConfigPanel({
 
   // Sync subPartitionCounts shape with areaCount + unitCounts
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sync nested counts to areaCount/unitCounts props
     setSubPartitionCounts((prev) => {
       let changed = false;
       const next = Array.from({ length: areaCount }, (_, i) => {

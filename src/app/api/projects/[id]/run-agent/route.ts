@@ -10,7 +10,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const body = await req.json();
-  const { stage, hallTypes, styleDesc, areaCount, unitCounts, subPartitionCounts, autoStructure, existingOutline, reviseWeight, provider, modelName, apiKey, apiBase } = body;
+  const { stage, hallTypes, hallSubtypes, hallThemes, styleDesc, areaCount, unitCounts, subPartitionCounts, autoStructure, existingOutline, reviseWeight, provider, modelName, apiKey, apiBase } = body;
 
   if (!stage) {
     return new Response(JSON.stringify({ error: "Stage is required." }), {
@@ -21,7 +21,7 @@ export async function POST(
 
   const curationParams: CurationParams | undefined =
     stage === "curation" && hallTypes && hallTypes.length > 0
-      ? { hallTypes, areaCount: areaCount ?? 3, unitCounts: unitCounts ?? [], subPartitionCounts: subPartitionCounts ?? [], styleDesc: styleDesc ?? undefined, autoStructure: !!autoStructure, existingOutline: existingOutline ?? undefined, reviseWeight: typeof reviseWeight === "number" ? reviseWeight : undefined }
+      ? { hallTypes, hallSubtypes, hallThemes, areaCount: areaCount ?? 3, unitCounts: unitCounts ?? [], subPartitionCounts: subPartitionCounts ?? [], styleDesc: styleDesc ?? undefined, autoStructure: !!autoStructure, existingOutline: existingOutline ?? undefined, reviseWeight: typeof reviseWeight === "number" ? reviseWeight : undefined }
       : undefined;
 
   const spaceStyleDesc: string | undefined =

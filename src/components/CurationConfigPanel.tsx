@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -111,28 +111,34 @@ export default function CurationConfigPanel({
     });
   }, [areaCount, unitCounts]);
 
-  const toggleVenue = (venue: string) =>
-    setSelectedVenues((prev) => {
-      if (prev.includes(venue)) {
-        const subs = VENUES[venue]?.子分类 ?? [];
-        setSelectedSubtypes((ps) => {
-          const nextSubs = ps.filter((s) => !subs.includes(s));
-          setSelectedThemes((pt) => pt.filter((t) => themeOptionsFor(nextSubs).includes(t)));
-          return nextSubs;
-        });
-        return prev.filter((v) => v !== venue);
-      }
-      return [...prev, venue];
-    });
+  const themeChoices = useMemo(() => themeOptionsFor(selectedSubtypes), [selectedSubtypes]);
 
-  const toggleSubtype = (sub: string) =>
-    setSelectedSubtypes((prev) => {
-      const next = prev.includes(sub) ? prev.filter((s) => s !== sub) : [...prev, sub];
+  const toggleVenue = (venue: string) => {
+    if (selectedVenues.includes(venue)) {
+      const subs = VENUES[venue]?.子分类 ?? [];
+      const nextSubs = selectedSubtypes.filter((s) => !subs.includes(s));
+      const allowed = new Set(themeOptionsFor(nextSubs));
+      setSelectedVenues((prev) => prev.filter((v) => v !== venue));
+      setSelectedSubtypes(nextSubs);
+      setSelectedThemes((prev) => prev.filter((t) => allowed.has(t)));
+    } else {
+      setSelectedVenues((prev) => [...prev, venue]);
+    }
+  };
+
+  const toggleSubtype = (sub: string) => {
+    const removing = selectedSubtypes.includes(sub);
+    const nextSubs = removing
+      ? selectedSubtypes.filter((s) => s !== sub)
+      : [...selectedSubtypes, sub];
+    const allowed = new Set(themeOptionsFor(nextSubs));
+    setSelectedSubtypes(nextSubs);
+    setSelectedThemes((prev) => prev.filter((t) => allowed.has(t)));
+    if (!removing) {
       const venue = venueOfSubtype(sub);
-      if (venue && !prev.includes(sub)) setSelectedVenues((pv) => (pv.includes(venue) ? pv : [...pv, venue]));
-      setSelectedThemes((pt) => pt.filter((t) => themeOptionsFor(next).includes(t)));
-      return next;
-    });
+      if (venue) setSelectedVenues((pv) => (pv.includes(venue) ? pv : [...pv, venue]));
+    }
+  };
 
   const toggleTheme = (theme: string) =>
     setSelectedThemes((prev) =>
@@ -236,6 +242,7 @@ export default function CurationConfigPanel({
                   <button
                     type="button"
                     onClick={() => toggleCategory(venue)}
+                    aria-expanded={isExpanded}
                     title="展开/收起子分类"
                     className="ml-2 flex-shrink-0 text-gray-500 hover:text-gray-300"
                   >
@@ -280,7 +287,7 @@ export default function CurationConfigPanel({
           <p className="text-sm text-gray-600">选择子分类后，这里显示可选的内容主题。</p>
         ) : (
           <div className="flex flex-wrap gap-2">
-            {themeOptionsFor(selectedSubtypes).map((theme) => {
+            {themeChoices.map((theme) => {
               const checked = selectedThemes.includes(theme);
               return (
                 <button

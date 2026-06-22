@@ -3,7 +3,9 @@ import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
 
 export interface CurationParams {
-  hallTypes: string[];
+  hallTypes: string[];        // 大类
+  hallSubtypes?: string[];    // 子分类
+  hallThemes?: string[];      // 内容主题
   areaCount: number;
   unitCounts: number[];
   subPartitionCounts: number[][];
@@ -34,7 +36,7 @@ const DEFAULT_API_BASES: Record<string, string> = {
 };
 
 function buildCurationPrompt(params: CurationParams, project?: Project, files?: import("./db").FileAsset[]): string {
-  const { hallTypes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
+  const { hallTypes, hallSubtypes, hallThemes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
 
   // 整合优化模式：客户已提供较完整大纲，需在保留原结构前提下补充优化，而非从零生成。
   const reviseMode = !!(existingOutline && existingOutline.trim());
@@ -106,7 +108,7 @@ ${existingOutline!.trim()}
   return `你是一个资深的展馆展陈设计策划总监。请为我策划一个展馆的规划设计大纲。
 
 ${projectInfoLines.join("\n")}${reviseBlock}【策划参数设定】:
-- 展馆功能类型 (多选): ${hallTypes.join(", ")}
+- 展馆大类 (多选): ${hallTypes.join(", ")}${hallSubtypes && hallSubtypes.length ? `\n- 子类型 (多选): ${hallSubtypes.join(", ")}` : ""}${hallThemes && hallThemes.length ? `\n- 内容主题聚焦: ${hallThemes.join(", ")}` : ""}
 ${structureSpec}
 ${styleDesc ? `- 整体风格细节描述（用于指导空间美学方向）: ${styleDesc}\n` : ""}
 【生成要求】:

@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import {
   Sparkles, RefreshCw, ChevronDown, ChevronRight, Loader2,
-  CheckCircle2, AlertCircle, Eye, EyeOff, Settings2, Play
+  CheckCircle2, AlertCircle, Settings2, Play
 } from "lucide-react";
 import { DISPLAY_DISCIPLINES, DisciplineId } from "@/lib/spaceDisciplines";
 import { RunModels, RunModelConfig, runModelsConfigured } from "@/components/RunParamsPanel";
@@ -229,7 +229,6 @@ export default function SpaceDesignPanel({
   const [activeDiscipline, setActiveDiscipline] = useState<DisciplineId>("exhibit_design");
   const [overrides, setOverrides]               = useState<Record<string, DisciplineOverride>>({});
   const [showOverride, setShowOverride]          = useState<Record<string, boolean>>({});
-  const [showKey, setShowKey]                    = useState<Record<string, boolean>>({});
 
   const curationAreas: CurationArea[] = curationData?.areas ?? [];
   const discipline = DISPLAY_DISCIPLINES.find(d => d.id === activeDiscipline)!;
@@ -237,8 +236,9 @@ export default function SpaceDesignPanel({
 
   const getOverrideForDiscipline = (id: string): RunModels | undefined => {
     const ov = overrides[id];
-    if (ov?.enabled && ov.apiKey) {
-      // A per-discipline override is a single model; apply it to both 文字 and 视觉.
+    if (ov?.enabled && ov.modelName) {
+      // A per-discipline override is a single model (provider+model); the API key
+      // is sourced server-side per provider. Apply it to both 文字 and 视觉.
       const cfg: RunModelConfig = { provider: ov.provider, modelName: ov.modelName, apiKey: ov.apiKey, apiBase: ov.apiBase };
       return { text: cfg, visual: cfg };
     }
@@ -426,13 +426,13 @@ export default function SpaceDesignPanel({
             {/* Per-discipline model override form */}
             {showOverride[activeDiscipline] && (
               <div className="rounded-lg bg-black/20 border border-white/10 p-3 flex flex-col gap-2">
-                <p className="text-[13px] font-semibold opacity-80">该子Agent模型配置（留空则继承全局设置）</p>
+                <p className="text-[13px] font-semibold opacity-80">该子Agent模型配置（选择供应商+模型后对本子Agent生效；密钥由系统统一管理）</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-xs opacity-60 block mb-0.5">供应商</label>
                     <select
                       value={overrides[activeDiscipline]?.provider ?? "gemini"}
-                      onChange={e => updateOverride(activeDiscipline, "provider", e.target.value)}
+                      onChange={e => { updateOverride(activeDiscipline, "provider", e.target.value); updateOverride(activeDiscipline, "enabled", true); }}
                       className="w-full px-2 py-1 text-[13px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50"
                     >
                       {["gemini","openai","deepseek","kimi","qwen"].map(p => <option key={p} value={p}>{p}</option>)}
@@ -443,38 +443,11 @@ export default function SpaceDesignPanel({
                     <input
                       type="text"
                       value={overrides[activeDiscipline]?.modelName ?? ""}
-                      onChange={e => updateOverride(activeDiscipline, "modelName", e.target.value)}
+                      onChange={e => { updateOverride(activeDiscipline, "modelName", e.target.value); updateOverride(activeDiscipline, "enabled", true); }}
                       placeholder="e.g. gemini-2.0-flash"
                       className="w-full px-2 py-1 text-[13px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
                     />
                   </div>
-                </div>
-                <div className="relative">
-                  <label className="text-xs opacity-60 block mb-0.5">API Key</label>
-                  <input
-                    type={showKey[activeDiscipline] ? "text" : "password"}
-                    value={overrides[activeDiscipline]?.apiKey ?? ""}
-                    onChange={e => { updateOverride(activeDiscipline, "apiKey", e.target.value); updateOverride(activeDiscipline, "enabled", true); }}
-                    placeholder="sk-..."
-                    className="w-full px-2 py-1 pr-8 text-[13px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowKey(p => ({ ...p, [activeDiscipline]: !p[activeDiscipline] }))}
-                    className="absolute right-2 bottom-1.5 text-gray-400 hover:text-gray-200"
-                  >
-                    {showKey[activeDiscipline] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </button>
-                </div>
-                <div>
-                  <label className="text-xs opacity-60 block mb-0.5">API Base（可选）</label>
-                  <input
-                    type="text"
-                    value={overrides[activeDiscipline]?.apiBase ?? ""}
-                    onChange={e => updateOverride(activeDiscipline, "apiBase", e.target.value)}
-                    placeholder="默认官方接口"
-                    className="w-full px-2 py-1 text-[13px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
-                  />
                 </div>
               </div>
             )}

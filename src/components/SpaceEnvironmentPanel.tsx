@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import {
-  AlertCircle, Loader2, Play, RefreshCw, Settings2, Eye, EyeOff,
+  AlertCircle, Loader2, Play, RefreshCw, Settings2,
 } from "lucide-react";
 import AreaSizeEditor from "@/components/AreaSizeEditor";
 import ArchConditionPanel from "@/components/ArchConditionPanel";
@@ -90,7 +90,6 @@ export default function SpaceEnvironmentPanel({
 
   const [override, setOverride]       = useState<MasterOverride>({ enabled: false, provider: "gemini", modelName: "gemini-2.0-flash", apiKey: "", apiBase: "" });
   const [showOverride, setShowOverride] = useState(false);
-  const [showKey, setShowKey]           = useState(false);
 
   const isRunning  = runningDiscipline === masterId;
   const hasOutput  = !!spaceOut[masterId];
@@ -99,8 +98,9 @@ export default function SpaceEnvironmentPanel({
     setOverride(prev => ({ ...prev, [field]: value }));
 
   const runOverride = (): RunModels | undefined => {
-    if (override.enabled && override.apiKey) {
-      // A per-sub-agent override is a single model; apply it to both 文字 and 视觉.
+    if (override.enabled && override.modelName) {
+      // A per-sub-agent override is a single model (provider+model); the API key
+      // is sourced server-side per provider. Apply it to both 文字 and 视觉.
       const cfg: RunModelConfig = { provider: override.provider, modelName: override.modelName, apiKey: override.apiKey, apiBase: override.apiBase };
       return { text: cfg, visual: cfg };
     }
@@ -198,13 +198,13 @@ export default function SpaceEnvironmentPanel({
             {/* Per-sub-agent model override form */}
             {showOverride && (
               <div className="rounded-lg bg-black/20 border border-white/10 p-3 flex flex-col gap-2">
-                <p className="text-[11px] font-semibold opacity-80">该子Agent模型配置（留空则继承全局设置）</p>
+                <p className="text-[11px] font-semibold opacity-80">该子Agent模型配置（选择供应商+模型后对本子Agent生效；密钥由系统统一管理）</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
                     <label className="text-[10px] opacity-60 block mb-0.5">供应商</label>
                     <select
                       value={override.provider}
-                      onChange={e => updateOverride("provider", e.target.value)}
+                      onChange={e => { updateOverride("provider", e.target.value); updateOverride("enabled", true); }}
                       className="w-full px-2 py-1 text-[11px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50"
                     >
                       {["gemini","openai","deepseek","kimi","qwen"].map(p => <option key={p} value={p}>{p}</option>)}
@@ -215,38 +215,11 @@ export default function SpaceEnvironmentPanel({
                     <input
                       type="text"
                       value={override.modelName}
-                      onChange={e => updateOverride("modelName", e.target.value)}
+                      onChange={e => { updateOverride("modelName", e.target.value); updateOverride("enabled", true); }}
                       placeholder="e.g. gemini-2.0-flash"
                       className="w-full px-2 py-1 text-[11px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
                     />
                   </div>
-                </div>
-                <div className="relative">
-                  <label className="text-[10px] opacity-60 block mb-0.5">API Key</label>
-                  <input
-                    type={showKey ? "text" : "password"}
-                    value={override.apiKey}
-                    onChange={e => { updateOverride("apiKey", e.target.value); updateOverride("enabled", true); }}
-                    placeholder="sk-..."
-                    className="w-full px-2 py-1 pr-8 text-[11px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowKey(v => !v)}
-                    className="absolute right-2 bottom-1.5 text-gray-500 hover:text-gray-300"
-                  >
-                    {showKey ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                  </button>
-                </div>
-                <div>
-                  <label className="text-[10px] opacity-60 block mb-0.5">API Base（可选）</label>
-                  <input
-                    type="text"
-                    value={override.apiBase}
-                    onChange={e => updateOverride("apiBase", e.target.value)}
-                    placeholder="默认官方接口"
-                    className="w-full px-2 py-1 text-[11px] rounded bg-background border border-gray-700 text-white focus:outline-none focus:border-primary/50 placeholder-gray-600"
-                  />
                 </div>
               </div>
             )}

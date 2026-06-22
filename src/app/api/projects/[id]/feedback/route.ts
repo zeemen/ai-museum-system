@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, ReviewFeedback } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
+
+interface FeedbackBody {
+  stage?: string;
+  score?: number;
+  comment?: string;
+  isApproved?: boolean;
+  issues?: string[];
+}
 
 export async function POST(
   req: NextRequest,
@@ -7,7 +16,7 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const body = await req.json();
+    const body = (await req.json()) as FeedbackBody;
     const { stage, score, comment, isApproved, issues } = body;
 
     if (!stage || score === undefined) {
@@ -37,7 +46,7 @@ export async function POST(
     }
 
     return NextResponse.json(newFeedback);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

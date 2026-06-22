@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateWordDocument, generateExcelDocument } from "@/lib/exporter";
 import { db } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
 
 export async function GET(
   req: NextRequest,
@@ -44,8 +45,8 @@ export async function GET(
       );
       return response;
     }
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Export error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

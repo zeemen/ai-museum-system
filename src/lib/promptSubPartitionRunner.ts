@@ -1,6 +1,7 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
+import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 import {
   buildBaseComponents,
   assemblePromptComponents,
@@ -8,7 +9,17 @@ import {
   CAMERA_ANGLES,
   type CameraAngleId,
   type DesignConfigs,
+  type SpaceOut,
 } from "./promptAssembler";
+import type { ArchConditionConfig } from "./archConditionOptions";
+import type { AreaSizeConfig } from "./areaSizeTypes";
+import type { ExhibitionStyleConfig } from "./exhibitionStyleOptions";
+import type { TitleDesignConfig } from "./titleBoardOptions";
+import type { ExhibitItemConfig } from "./exhibitItemOptions";
+import type { WallDesignConfig } from "./wallDesignOptions";
+import type { CeilingDesignConfig } from "./ceilingDesignOptions";
+import type { LightingDesignConfig } from "./lightingDesignOptions";
+import type { MultimediaDesignConfig } from "./multimediaDesignOptions";
 import { PROMPT_INTEGRATION_EXPERT_SKILL, NEG_DEFAULT } from "./promptIntegrationSkill";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
@@ -56,13 +67,13 @@ export function spKey(areaId: string, unitId: string, spId: string): string {
 
 export function loadConfigs(projectId: string): DesignConfigs {
   return {
-    exhibitionStyle: db.getOutput(projectId, "exhibition_style")?.content ?? null,
-    titleDesign: db.getOutput(projectId, "title_design_config")?.content ?? null,
-    exhibitConfig: db.getOutput(projectId, "exhibit_item_config")?.content ?? null,
-    wallConfig: db.getOutput(projectId, "wall_design_config")?.content ?? null,
-    ceilingConfig: db.getOutput(projectId, "ceiling_design_config")?.content ?? null,
-    lightingConfig: db.getOutput(projectId, "lighting_design_config")?.content ?? null,
-    multimediaConfig: db.getOutput(projectId, "multimedia_design_config")?.content ?? null,
+    exhibitionStyle: (db.getOutput(projectId, "exhibition_style")?.content as ExhibitionStyleConfig | undefined) ?? null,
+    titleDesign: (db.getOutput(projectId, "title_design_config")?.content as TitleDesignConfig | undefined) ?? null,
+    exhibitConfig: (db.getOutput(projectId, "exhibit_item_config")?.content as ExhibitItemConfig | undefined) ?? null,
+    wallConfig: (db.getOutput(projectId, "wall_design_config")?.content as WallDesignConfig | undefined) ?? null,
+    ceilingConfig: (db.getOutput(projectId, "ceiling_design_config")?.content as CeilingDesignConfig | undefined) ?? null,
+    lightingConfig: (db.getOutput(projectId, "lighting_design_config")?.content as LightingDesignConfig | undefined) ?? null,
+    multimediaConfig: (db.getOutput(projectId, "multimedia_design_config")?.content as MultimediaDesignConfig | undefined) ?? null,
   };
 }
 
@@ -119,11 +130,11 @@ export async function runPromptSubPartition(
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
 
-  const curationData = curationOutput.content;
-  const areas: any[] = curationData.areas ?? [];
-  const area = areas.find((a: any) => a.id === areaId);
+  const curationData = curationOutput.content as CurationData;
+  const areas: CurationArea[] = curationData.areas ?? [];
+  const area = areas.find((a: CurationArea) => a.id === areaId);
   if (!area) throw new Error(`展区 ${areaId} 未找到`);
-  const unit = (area.units ?? []).find((u: any) => u.id === unitId);
+  const unit = (area.units ?? []).find((u: CurationUnit) => u.id === unitId);
   if (!unit) throw new Error(`单元 ${unitId} 未找到`);
   const effSp = effectiveSubPartitions(unit).find((s) => s.id === spId);
   if (!effSp) throw new Error(`子分区 ${spId} 未找到`);
@@ -131,9 +142,9 @@ export async function runPromptSubPartition(
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
   emit("log", `[${effSp.title}] Prompt 合成启动`);
 
-  const spaceOut = db.getOutput(projectId, "space_design")?.content ?? {};
-  const archCondition = db.getOutput(projectId, "arch_condition")?.content ?? null;
-  const areaConfig = db.getOutput(projectId, "space_config")?.content ?? null;
+  const spaceOut = (db.getOutput(projectId, "space_design")?.content ?? {}) as SpaceOut;
+  const archCondition = (db.getOutput(projectId, "arch_condition")?.content as ArchConditionConfig | undefined) ?? null;
+  const areaConfig = (db.getOutput(projectId, "space_config")?.content as AreaSizeConfig | undefined) ?? null;
   const configs = loadConfigs(projectId);
   const museumType = project.type ?? "博物馆展厅";
   const cameraAngle = params.cameraAngle ?? CAMERA_ANGLES[0].id;

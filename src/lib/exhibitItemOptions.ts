@@ -1,5 +1,6 @@
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
 import type { MatchGroup, UploadedMaterial } from "./designMatchTypes";
+import type { CurationData } from "./curationTypes";
 
 export type { UploadedMaterial } from "./designMatchTypes";
 
@@ -125,8 +126,8 @@ export const EXHIBIT_GROUPS: MatchGroup[] = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export function buildDefaultExhibitItemConfig(curationData: any): ExhibitItemConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultExhibitItemConfig(curationData: CurationData | null | undefined): ExhibitItemConfig {
+  const areas = curationData?.areas ?? [];
   const result: Record<string, AreaExhibitNode> = {};
   for (const area of areas) {
     const units: Record<string, UnitExhibitNode> = {};

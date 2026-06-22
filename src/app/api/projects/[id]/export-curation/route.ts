@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { generateCurationDoc, curationDocTitle, CurationDocKind } from "@/lib/curationDocs";
+import { errorMessage } from "@/lib/errors";
 
 const VALID: CurationDocKind[] = ["curation", "content", "layout"];
 
@@ -29,7 +30,7 @@ export async function GET(
       `attachment; filename="${encodeURIComponent(`${project.name}_${curationDocTitle(kind)}`)}.docx"`
     );
     return response;
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

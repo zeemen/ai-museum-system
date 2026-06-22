@@ -5,6 +5,7 @@ import {
   buildPrefacePrompt, buildDefaultPrefaceDesignConfig, type PrefaceDesignConfig,
 } from "./prefaceDesignOptions";
 import { normalizeAreaArchCondition } from "./archConditionOptions";
+import type { CurationData } from "./curationTypes";
 
 export interface PrefaceOptimizeResult {
   cn: string;
@@ -57,16 +58,18 @@ export async function runPrefaceOptimize(
 ): Promise<PrefaceOptimizeResult> {
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
-  const curation = curationOutput.content;
+  const curation = curationOutput.content as CurationData;
   const area0 = (curation?.areas ?? [])[0] ?? null;
 
   const museumText = `${curation?.name ?? ""} ${curation?.theme ?? ""} ${curation?.positioning ?? ""}`;
   const config: PrefaceDesignConfig =
     configOverride
-    ?? db.getOutput(projectId, "preface_design_config")?.content
+    ?? (db.getOutput(projectId, "preface_design_config")?.content as PrefaceDesignConfig | undefined)
     ?? buildDefaultPrefaceDesignConfig(curation, museumText);
 
-  const arch: any = db.getOutput(projectId, "arch_condition")?.content;
+  const arch = db.getOutput(projectId, "arch_condition")?.content as
+    | { areas?: Record<string, unknown> }
+    | undefined;
   const rawCond = area0?.id ? arch?.areas?.[area0.id] : undefined;
   const archCond = rawCond ? normalizeAreaArchCondition(rawCond) : undefined;
 

@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, Save, Key, Sliders, ListPlus, BookOpen, Trash2, Plus, Settings2, Loader2, Eye, EyeOff, Users, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
+import type { ModelConfig, OptionMenu } from "@/lib/db";
 
 const MODEL_PRESETS: Record<string, string[]> = {
   gemini: ["gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"],
@@ -30,8 +31,8 @@ export default function AdminDashboard() {
   // Settings state
   const [keys, setKeys] = useState<Record<string, string>>({});
   const [keyStatus, setKeyStatus] = useState<Record<string, { source: "env" | "db" | "none"; configured: boolean }>>({});
-  const [configs, setConfigs] = useState<any[]>([]);
-  const [menus, setMenus] = useState<any[]>([]);
+  const [configs, setConfigs] = useState<ModelConfig[]>([]);
+  const [menus, setMenus] = useState<OptionMenu[]>([]);
   const [showKeys, setShowKeys] = useState<Record<string, boolean>>({});
 
   // Tracks which providers are in "custom model" input mode
@@ -89,9 +90,9 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleConfigChange = (index: number, field: string, value: any) => {
+  const handleConfigChange = (index: number, field: string, value: unknown) => {
     const updated = [...configs];
-    updated[index][field] = value;
+    (updated[index] as unknown as Record<string, unknown>)[field] = value;
     setConfigs(updated);
   };
 

@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { errorMessage } from "./errors";
 
 // Mapping from design stages to local directories relative to process.cwd()
 const STAGE_DIRS: { [key: string]: string } = {
@@ -172,9 +173,9 @@ export function getKnowledgeContext(stage: string, queryKeywords: string[] = [])
 
     return finalChunks.map(formatChunk).join("\n\n---\n\n");
 
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error(`Error reading knowledge documents for stage ${stage}:`, err);
-    return `[Error loading local knowledge files: ${err.message}]`;
+    return `[Error loading local knowledge files: ${errorMessage(err)}]`;
   }
 }
 

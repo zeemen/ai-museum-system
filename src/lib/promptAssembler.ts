@@ -3,6 +3,7 @@ import type { ArchConditionConfig } from "./archConditionOptions";
 import { ARCH_DIMENSIONS, findArchOption, normalizeAreaArchCondition } from "./archConditionOptions";
 import type { AreaSizeConfig } from "./areaSizeTypes";
 import { effectiveSubPartitions, type EffectiveSubPartition } from "./effectiveSubPartitions";
+import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 import { buildStylePrompt, formatZoneStyleForPrompt, findCategory, type ExhibitionStyleConfig } from "./exhibitionStyleOptions";
 import { formatExhibitForPrompt, type ExhibitItemConfig } from "./exhibitItemOptions";
 import { formatWallForPrompt, type WallDesignConfig } from "./wallDesignOptions";
@@ -109,11 +110,17 @@ export const DISCIPLINE_CHIPS = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function spContent(spaceOut: Record<string, any>, disc: string, areaId: string, unitId: string, spId: string): string {
+// space_design 输出的嵌套形状：学科 → 展区 → 单元 → 子分区，每级带 content。
+interface SpaceSpNode { content?: string }
+interface SpaceUnitNode { content?: string; subPartitions?: Record<string, SpaceSpNode> }
+interface SpaceAreaNode { content?: string; units?: Record<string, SpaceUnitNode> }
+export type SpaceOut = Record<string, Record<string, SpaceAreaNode>>;
+
+function spContent(spaceOut: SpaceOut, disc: string, areaId: string, unitId: string, spId: string): string {
   return spaceOut?.[disc]?.[areaId]?.units?.[unitId]?.subPartitions?.[spId]?.content ?? "";
 }
 
-function areaContent(spaceOut: Record<string, any>, disc: string, areaId: string): string {
+function areaContent(spaceOut: SpaceOut, disc: string, areaId: string): string {
   return spaceOut?.[disc]?.[areaId]?.content ?? "";
 }
 
@@ -151,10 +158,10 @@ function cfgSp<T>(
 }
 
 export interface BuildBaseParams {
-  area:          any;
-  unit:          any;
+  area:          CurationArea;
+  unit:          CurationUnit;
   effSp:         EffectiveSubPartition;
-  spaceOut:      Record<string, any>;
+  spaceOut:      SpaceOut;
   archCondition: ArchConditionConfig | null;
   areaConfig:    AreaSizeConfig | null;
   museumType:    string;
@@ -265,8 +272,8 @@ export function assembleEnBase(c: PromptComponents, styleEn: string): string {
 }
 
 export interface BuildRowsParams {
-  curationData:  any;
-  spaceOut:      Record<string, any>;
+  curationData:  CurationData;
+  spaceOut:      SpaceOut;
   archCondition: ArchConditionConfig | null;
   areaConfig:    AreaSizeConfig | null;
   museumType:    string;
@@ -279,7 +286,7 @@ export interface BuildRowsParams {
 export function buildPromptRows(params: BuildRowsParams): PromptRow[] {
   const { curationData, spaceOut, archCondition, areaConfig, museumType, configs, cameraAngle, resolution, aspectRatio } = params;
   const rows: PromptRow[] = [];
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
 
   for (const area of areas) {
     for (const unit of (area.units ?? [])) {

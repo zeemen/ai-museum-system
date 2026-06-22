@@ -1,5 +1,6 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
+import type { CurationData } from "./curationTypes";
 import {
   resolveBoards, buildBoardPrompt, buildSeriesPrompt, engineSuffix,
   buildDefaultTitleDesignConfig, type TitleView, type TitleDesignConfig,
@@ -54,10 +55,10 @@ export async function runTitleBoardOptimize(
 ): Promise<TitleOptimizeResult> {
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
-  const curationData = curationOutput.content;
+  const curationData = curationOutput.content as CurationData;
 
   const config: TitleDesignConfig =
-    db.getOutput(projectId, "title_design_config")?.content ?? buildDefaultTitleDesignConfig(curationData);
+    (db.getOutput(projectId, "title_design_config")?.content as TitleDesignConfig | undefined) ?? buildDefaultTitleDesignConfig(curationData);
 
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
 

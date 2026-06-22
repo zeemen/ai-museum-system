@@ -4,6 +4,7 @@
 // (Kimi / Grok / Claude / Chatgpt / Qwen) 提炼为两个正交维度：
 //   · C1 展区布展形态 —— 空间组织/布局类型（如何排布展示空间）
 //   · C2 观众动线     —— 流线组织方式（观众如何流动）
+import type { CurationData } from "./curationTypes";
 
 export interface ConditionOption {
   id: string;
@@ -63,8 +64,8 @@ export function emptyAreaCondition(): AreaConditionState {
   return { c1: [], c2: [] };
 }
 
-export function buildDefaultSpaceConditionConfig(curationData: any): SpaceConditionConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultSpaceConditionConfig(curationData: CurationData | null | undefined): SpaceConditionConfig {
+  const areas = curationData?.areas ?? [];
   const areasConfig: Record<string, AreaConditionState> = {};
   for (const area of areas) {
     areasConfig[area.id] = emptyAreaCondition();

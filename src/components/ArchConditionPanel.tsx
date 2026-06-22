@@ -22,9 +22,10 @@ import {
   SCREEN_DIM_MAX,
 } from "@/lib/archConditionOptions";
 import { getAreaLabel } from "@/lib/curationLabels";
+import type { CurationData, CurationArea } from "@/lib/curationTypes";
 
 interface ArchConditionPanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   config: ArchConditionConfig;
   onChange: (config: ArchConditionConfig) => void;
   onSave: (config: ArchConditionConfig) => Promise<void>;
@@ -208,7 +209,7 @@ export default function ArchConditionPanel({
   const [collapsed, setCollapsed] = useState(false);
   const [openAreas, setOpenAreas] = useState<Record<string, boolean>>({});
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
 
   const condOf = (areaId: string): AreaArchConditionState =>
     normalizeAreaArchCondition(config.areas[areaId]);
@@ -263,7 +264,7 @@ export default function ArchConditionPanel({
           </div>
 
           <div className="flex flex-col gap-2">
-            {areas.map((area: any, aIdx: number) => {
+            {areas.map((area: CurationArea, aIdx: number) => {
               const cond = condOf(area.id);
               const areaSelected = countAreaArchCondition(cond);
               const isOpen = !!openAreas[area.id];

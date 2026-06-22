@@ -8,9 +8,10 @@ import {
   type PrefaceDesignConfig,
 } from "@/lib/prefaceDesignOptions";
 import type { ArchConditionConfig } from "@/lib/archConditionOptions";
+import type { CurationArea, CurationData } from "@/lib/curationTypes";
 
 interface PrefaceDesignPanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   archCondition?: ArchConditionConfig | null;
   styleText?: string;
   museumType?: string; // 组合文本，供「宜」推荐关键词匹配
@@ -49,7 +50,7 @@ export default function PrefaceDesignPanel({
   onAdvise, advising, adviseRationale,
   canOptimize, optimizing, optimizeStreaming, optimizeResult, onOptimize,
 }: PrefaceDesignPanelProps) {
-  const area0: any = (curationData?.areas ?? [])[0] ?? null;
+  const area0: CurationArea | null = (curationData?.areas ?? [])[0] ?? null;
   const area0Cond = area0?.id ? archCondition?.areas?.[area0.id] : undefined;
   const ceilingHcm: number | undefined = area0Cond?.ceilingH;
   const recommended = useMemo(() => recommendPrefaceTypes(museumType), [museumType]);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { errorMessage } from "@/lib/errors";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -29,8 +30,8 @@ export async function PATCH(req: NextRequest, { params }: Params) {
 
     db.saveUser(updated);
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
@@ -53,7 +54,7 @@ export async function DELETE(_req: NextRequest, { params }: Params) {
     }
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

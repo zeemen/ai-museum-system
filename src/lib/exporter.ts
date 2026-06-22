@@ -1,18 +1,48 @@
 import { db } from "./db";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell, WidthType, BorderStyle } from "docx";
 import * as XLSX from "xlsx";
-import { buildPromptRows } from "./promptAssembler";
+import { buildPromptRows, type BuildRowsParams } from "./promptAssembler";
 import { spKey, SpSynthResult, loadConfigs } from "./promptSubPartitionRunner";
+
+// ── 导出阶段读取的持久化 payload 形状（02 主案设计输出 + 01 策展输出，区别于 curationTypes） ──
+/** 02「空间设计」各子 Agent 的分区文本块（按 area_id 检索）。 */
+interface SpaceDesignPart {
+  area_id: string;
+  text?: string;
+}
+/** 02「空间设计」输出 content：各专业 → SpaceDesignPart[]。 */
+interface SpaceDesignContent {
+  master_design?: SpaceDesignPart[];
+  exhibit_design?: SpaceDesignPart[];
+  wall_design?: SpaceDesignPart[];
+  digital_design?: SpaceDesignPart[];
+  lighting_design?: SpaceDesignPart[];
+}
+/** 01「策展」输出 content（导出 Word 用的原始大纲 JSON）。 */
+interface CurationDocUnit {
+  title: string;
+  sub_partitions?: string[];
+}
+interface CurationDocArea {
+  area_title: string;
+  area_theme: string;
+  area_content: string;
+  units?: CurationDocUnit[];
+}
+interface CurationExportContent {
+  curation_outline?: { location: string; philosophy: string; derivation: string };
+  content_outline?: CurationDocArea[];
+}
 
 // Generate Word Document (.docx) representing the complete Exhibition proposal
 export async function generateWordDocument(projectId: string): Promise<Buffer> {
   const project = db.getProject(projectId);
   if (!project) throw new Error("Project not found");
 
-  const curation = db.getOutput(projectId, "curation")?.content;
-  const space = db.getOutput(projectId, "space_design")?.content;
+  const curation = db.getOutput(projectId, "curation")?.content as CurationExportContent | undefined;
+  const space = db.getOutput(projectId, "space_design")?.content as SpaceDesignContent | undefined;
 
-  const children: any[] = [];
+  const children: Paragraph[] = [];
 
   // Cover title
   children.push(
@@ -143,11 +173,11 @@ export async function generateWordDocument(projectId: string): Promise<Buffer> {
       );
 
       // Add 6 sub-agents specifications
-      const m = space.master_design?.find((p: any) => p.area_id === a.id)?.text;
-      const e = space.exhibit_design?.find((p: any) => p.area_id === a.id)?.text;
-      const w = space.wall_design?.find((p: any) => p.area_id === a.id)?.text;
-      const d = space.digital_design?.find((p: any) => p.area_id === a.id)?.text;
-      const l = space.lighting_design?.find((p: any) => p.area_id === a.id)?.text;
+      const m = space.master_design?.find((p) => p.area_id === a.id)?.text;
+      const e = space.exhibit_design?.find((p) => p.area_id === a.id)?.text;
+      const w = space.wall_design?.find((p) => p.area_id === a.id)?.text;
+      const d = space.digital_design?.find((p) => p.area_id === a.id)?.text;
+      const l = space.lighting_design?.find((p) => p.area_id === a.id)?.text;
 
       const specs = [
         { name: "空间总体设计说明 (Part 2)", text: m },
@@ -194,13 +224,16 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
   const project = db.getProject(projectId);
   if (!project) throw new Error("Project not found");
 
-  const curationData = db.getOutput(projectId, "curation")?.content;
+  const curationData = db.getOutput(projectId, "curation")?.content as BuildRowsParams["curationData"] | undefined;
   if (!curationData) throw new Error("策划大纲数据未找到，请先完成策划阶段");
 
-  const spaceOut: Record<string, any> = db.getOutput(projectId, "space_design")?.content ?? {};
-  const archCondition = db.getOutput(projectId, "arch_condition")?.content ?? null;
-  const areaConfig = db.getOutput(projectId, "space_config")?.content ?? null;
-  const museumType: string = (project as any).type ?? (project as any).style ?? "博物馆展厅";
+  const spaceOut: BuildRowsParams["spaceOut"] =
+    (db.getOutput(projectId, "space_design")?.content as BuildRowsParams["spaceOut"] | undefined) ?? {};
+  const archCondition =
+    (db.getOutput(projectId, "arch_condition")?.content as BuildRowsParams["archCondition"]) ?? null;
+  const areaConfig =
+    (db.getOutput(projectId, "space_config")?.content as BuildRowsParams["areaConfig"]) ?? null;
+  const museumType: string = project.type ?? project.style ?? "博物馆展厅";
 
   const configs = loadConfigs(projectId);
 
@@ -216,8 +249,10 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
     aspectRatio: "16:9",
   });
 
-  const synthSps: Record<string, SpSynthResult> =
-    db.getOutput(projectId, "prompt_integration")?.content?.subPartitions ?? {};
+  const integration = db.getOutput(projectId, "prompt_integration")?.content as
+    | { subPartitions?: Record<string, SpSynthResult> }
+    | undefined;
+  const synthSps: Record<string, SpSynthResult> = integration?.subPartitions ?? {};
 
   const headers = [
     "展区", "单元", "子分区",
@@ -273,7 +308,7 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
   ];
 
   // Freeze header row and first 3 hierarchy columns
-  (ws as any)["!freeze"] = { xSplit: 3, ySplit: 1 };
+  (ws as Record<string, unknown>)["!freeze"] = { xSplit: 3, ySplit: 1 };
 
   // Taller header row
   ws["!rows"] = [{ hpt: 32 }];

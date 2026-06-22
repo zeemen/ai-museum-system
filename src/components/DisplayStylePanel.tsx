@@ -8,7 +8,7 @@ import type { CurationOutlineData } from "@/components/CurationOutlineEditor";
 import type { ExhibitionStyleConfig } from "@/lib/exhibitionStyleOptions";
 
 interface DisplayStylePanelProps {
-  curationData: any;
+  curationData: CurationOutlineData | null;
   // 各展区智能风格匹配（风格库 + 8 维属性 + 中英双语提示词）
   exhibitionStyle: ExhibitionStyleConfig | null;
   savingExhibitionStyle: boolean;

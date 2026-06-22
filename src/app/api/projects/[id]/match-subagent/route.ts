@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { runSubAgentAutoMatch } from "@/lib/designAutoMatch";
 import { AgentStreamCallback, ModelOverride } from "@/lib/agentRunner";
+import { errorMessage } from "@/lib/errors";
 
 // AI 智能匹配各子分区配置参数，支持 04 展示设计全部 4 个子 Agent
 // （exhibit_design / wall_design / lighting_design / digital_design）。
@@ -49,8 +50,8 @@ export async function POST(
           onStream
         );
         send({ type: "done", disciplineId, config });
-      } catch (err: any) {
-        send({ type: "error", msg: err.message });
+      } catch (err: unknown) {
+        send({ type: "error", msg: errorMessage(err) });
       } finally {
         controller.close();
       }

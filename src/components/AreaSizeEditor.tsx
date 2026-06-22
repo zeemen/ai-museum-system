@@ -4,9 +4,10 @@ import React, { useState } from "react";
 import { ChevronDown, ChevronRight, Save, Shuffle, AlertCircle } from "lucide-react";
 import type { AreaSizeConfig } from "@/lib/areaSizeTypes";
 import { getAreaLabel, getUnitLabel, getSpLabel } from "@/lib/curationLabels";
+import type { CurationArea, CurationData, CurationSubPartition, CurationUnit } from "@/lib/curationTypes";
 
 interface AreaSizeEditorProps {
-  curationData: any;
+  curationData: CurationData | null;
   config: AreaSizeConfig;
   onChange: (config: AreaSizeConfig) => void;
   onSave: (config: AreaSizeConfig) => Promise<void>;
@@ -88,7 +89,7 @@ export default function AreaSizeEditor({
   const [openUnits, setOpenUnits] = useState<Record<string, boolean>>({});
   const [collapsed, setCollapsed] = useState(false);
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
 
   // ── Immutable update helpers ──────────────────────────────────────────────
 
@@ -154,7 +155,7 @@ export default function AreaSizeEditor({
     onChange({ ...config, areas: newAreas });
   };
 
-  const distributeToUnits = (areaId: string, units: any[]) => {
+  const distributeToUnits = (areaId: string, units: CurationUnit[]) => {
     const n = units.length;
     if (n === 0) return;
     const total = config.areas[areaId]?.area ?? 0;
@@ -167,7 +168,7 @@ export default function AreaSizeEditor({
     onChange({ ...config, areas: { ...config.areas, [areaId]: { ...prevArea, units: newUnits } } });
   };
 
-  const distributeToSps = (areaId: string, unitId: string, sps: any[]) => {
+  const distributeToSps = (areaId: string, unitId: string, sps: CurationSubPartition[]) => {
     const n = sps.length;
     if (n === 0) return;
     const total = config.areas[areaId]?.units[unitId]?.area ?? 0;
@@ -195,12 +196,12 @@ export default function AreaSizeEditor({
   const hasAnyOverrun = (() => {
     for (const area of areas) {
       const areaSize = config.areas[area.id]?.area ?? 0;
-      const units: any[] = area.units ?? [];
+      const units: CurationUnit[] = area.units ?? [];
       const unitSum = units.reduce((s, u) => s + (config.areas[area.id]?.units[u.id]?.area ?? 0), 0);
       if (unitSum > areaSize) return true;
       for (const unit of units) {
         const unitSize = config.areas[area.id]?.units[unit.id]?.area ?? 0;
-        const sps: any[] = unit.subPartitions ?? [];
+        const sps: CurationSubPartition[] = unit.subPartitions ?? [];
         const spSum = sps.reduce((s, sp) => s + (config.areas[area.id]?.units[unit.id]?.subPartitions[sp.id]?.area ?? 0), 0);
         if (spSum > unitSize) return true;
       }
@@ -262,9 +263,9 @@ export default function AreaSizeEditor({
 
           {/* Area grid — 每行并列 3 个展区 */}
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2 items-start">
-            {areas.map((area: any, aIdx: number) => {
+            {areas.map((area, aIdx: number) => {
               const areaSize = config.areas[area.id]?.area ?? 0;
-              const units: any[] = area.units ?? [];
+              const units: CurationUnit[] = area.units ?? [];
               const unitSum = units.reduce((s, u) => s + (config.areas[area.id]?.units[u.id]?.area ?? 0), 0);
               const areaOpen = !!openAreas[area.id];
 
@@ -316,9 +317,9 @@ export default function AreaSizeEditor({
                   {/* Units */}
                   {areaOpen && units.length > 0 && (
                     <div className="border-t border-white/5 flex flex-col">
-                      {units.map((unit: any, uIdx: number) => {
+                      {units.map((unit, uIdx: number) => {
                         const unitSize = config.areas[area.id]?.units[unit.id]?.area ?? 0;
-                        const sps: any[] = unit.subPartitions ?? [];
+                        const sps: CurationSubPartition[] = unit.subPartitions ?? [];
                         const spSum = sps.reduce(
                           (s, sp) => s + (config.areas[area.id]?.units[unit.id]?.subPartitions[sp.id]?.area ?? 0),
                           0
@@ -366,7 +367,7 @@ export default function AreaSizeEditor({
                             )}
 
                             {/* Sub-partitions */}
-                            {unitOpen && sps.map((sp: any, spIdx: number) => {
+                            {unitOpen && sps.map((sp, spIdx: number) => {
                               const spSize = config.areas[area.id]?.units[unit.id]?.subPartitions[sp.id]?.area ?? 0;
                               return (
                                 <div key={sp.id} className="mt-1.5 pl-3">

@@ -1,4 +1,5 @@
 import type { MatchGroup, UploadedMaterial } from "./designMatchTypes";
+import type { CurationData } from "./curationTypes";
 
 export type { UploadedMaterial } from "./designMatchTypes";
 
@@ -149,8 +150,8 @@ const EMPTY_UNIT: CeilingState = { ceil: [] };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export function buildDefaultCeilingDesignConfig(curationData: any): CeilingDesignConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultCeilingDesignConfig(curationData: CurationData | null | undefined): CeilingDesignConfig {
+  const areas = curationData?.areas ?? [];
   const result: Record<string, AreaCeilingNode> = {};
   for (const area of areas) {
     const units: Record<string, UnitCeilingNode> = {};

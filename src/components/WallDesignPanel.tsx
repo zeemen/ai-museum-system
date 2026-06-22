@@ -8,9 +8,10 @@ import {
   countWallSelections,
 } from "@/lib/wallDesignOptions";
 import { effectiveSubPartitions } from "@/lib/effectiveSubPartitions";
+import type { CurationData, CurationArea, CurationUnit } from "@/lib/curationTypes";
 
 interface WallDesignPanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   config: WallDesignConfig;
   onChange: (config: WallDesignConfig) => void;
   onSave: (config: WallDesignConfig) => Promise<void>;
@@ -142,7 +143,7 @@ export default function WallDesignPanel({
   const [openSps,   setOpenSps]   = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
   const totalSelected = countWallSelections(config);
   const materials = config.materials ?? [];
 
@@ -290,9 +291,9 @@ export default function WallDesignPanel({
             )}
           </div>
 
-          {areas.map((area: any) => {
+          {areas.map((area: CurationArea) => {
             const isAreaOpen = !!openAreas[area.id];
-            const areaCount = (area.units ?? []).reduce((sum: number, unit: any) =>
+            const areaCount = (area.units ?? []).reduce((sum: number, unit: CurationUnit) =>
               sum + effectiveSubPartitions(unit).reduce((s: number, sp) =>
                 s + spSelectionCount(area.id, unit.id, sp.id), 0), 0);
 
@@ -316,7 +317,7 @@ export default function WallDesignPanel({
 
                 {isAreaOpen && (
                   <div className="px-3 pb-3 pt-2 border-t border-white/5 flex flex-col gap-2">
-                    {(area.units ?? []).map((unit: any) => {
+                    {(area.units ?? []).map((unit: CurationUnit) => {
                       const isUnitOpen = !!openUnits[unit.id];
                       const sps = effectiveSubPartitions(unit);
                       const unitCount = sps.reduce((s: number, sp) =>

@@ -1,3 +1,5 @@
+import type { CurationData, CurationArea, CurationUnit, CurationSubPartition } from "./curationTypes";
+
 export interface SubPartitionSize {
   area: number; // m²
 }
@@ -18,22 +20,22 @@ export interface AreaSizeConfig {
 }
 
 export function buildDefaultAreaSizeConfig(
-  curationData: any,
+  curationData: CurationData,
   totalArea: number
 ): AreaSizeConfig {
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
   const areaCount = areas.length;
   const defaultAreaSize = areaCount > 0 ? Math.floor(totalArea / areaCount) : 0;
 
   const areasConfig: Record<string, AreaSize> = {};
   for (const area of areas) {
-    const units: any[] = area.units ?? [];
+    const units: CurationUnit[] = area.units ?? [];
     const unitCount = units.length;
     const defaultUnitSize = unitCount > 0 ? Math.floor(defaultAreaSize / unitCount) : 0;
 
     const unitsConfig: Record<string, UnitSize> = {};
     for (const unit of units) {
-      const sps: any[] = unit.subPartitions ?? [];
+      const sps: CurationSubPartition[] = unit.subPartitions ?? [];
       const spCount = sps.length;
       const defaultSpSize = spCount > 0 ? Math.floor(defaultUnitSize / spCount) : 0;
 

@@ -1,5 +1,6 @@
 import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
 import { getMethodology, getStageLabel } from "./methodologies";
+import { errorMessage } from "./errors";
 
 export interface CurationParams {
   hallTypes: string[];
@@ -78,9 +79,9 @@ ${existingOutline!.trim()}
     if (project.client)         projectInfoLines.push(`- 委托方/甲方: ${project.client}`);
     if (project.location)       projectInfoLines.push(`- 项目地址: ${project.location}`);
     projectInfoLines.push(`- 建筑面积/空间规模: ${project.scale || "未填写"}`);
-    if ((project as any).exhibitionArea) projectInfoLines.push(`- 布展区面积: ${(project as any).exhibitionArea} m²`);
-    if ((project as any).tempArea)       projectInfoLines.push(`- 临展区面积: ${(project as any).tempArea} m²`);
-    if ((project as any).functionalArea) projectInfoLines.push(`- 功能区面积: ${(project as any).functionalArea} m²`);
+    if (project.exhibitionArea) projectInfoLines.push(`- 布展区面积: ${project.exhibitionArea} m²`);
+    if (project.tempArea)       projectInfoLines.push(`- 临展区面积: ${project.tempArea} m²`);
+    if (project.functionalArea) projectInfoLines.push(`- 功能区面积: ${project.functionalArea} m²`);
     if (project.budget)         projectInfoLines.push(`- 项目预算: ${project.budget}`);
     if (project.deadline)       projectInfoLines.push(`- 计划交付时间: ${project.deadline}`);
     if (project.targetAudience) projectInfoLines.push(`- 目标受众群体: ${project.targetAudience}`);
@@ -313,7 +314,27 @@ export async function callLLM(
 }
 
 // Pre-defined expert mock data templates for 6 primary museum types
-const MOCK_THEMES: { [key: string]: any } = {
+interface MockArea {
+  id: string;
+  title: string;
+  theme: string;
+  content: string;
+}
+interface MockSpatial {
+  master: string;
+  exhibit: string;
+  wall: string;
+  graphic: string;
+  digital: string;
+  lighting: string;
+}
+interface MockTheme {
+  name: string;
+  curation: { location: string; theme: string; philosophy: string; derivation: string };
+  areas: MockArea[];
+  spatial: Record<string, MockSpatial>;
+}
+const MOCK_THEMES: { [key: string]: MockTheme } = {
   m1: {
     // 城市馆《未来湾区》
     name: "未来城市《未来湾区》",
@@ -476,9 +497,9 @@ function getMockOutput(
 ): AgentOutput {
   const defaultTheme = MOCK_THEMES[themeKey] || MOCK_THEMES.m1;
   const project = db.getProject(projectId);
-  const areas = project ? project.areas : defaultTheme.areas;
+  const areas: MockArea[] = project ? project.areas : defaultTheme.areas;
 
-  let finalContent: any = {};
+  let finalContent: Record<string, unknown> = {};
 
   if (stage === "curation") {
     const unitCounts = curationParams?.unitCounts ?? areas.map(() => 2);
@@ -489,7 +510,7 @@ function getMockOutput(
       theme: defaultTheme.curation.theme,
       positioning: defaultTheme.curation.location,
       curationOutline: `本馆以"${defaultTheme.curation.theme}"为核心策展理念，围绕${defaultTheme.curation.location}展开叙事主线。整体遵循"序厅建立世界观→各展区层层递进→高潮沉浸体验→尾厅价值升华"的情绪曲线，由总览到细分逐级推导展区序列，力求让观众在认知与情感上完成一次完整的体验旅程。（本段为本地模板示例，配置 API Key 后将由 AI 生成完整策展大纲。）`,
-      areas: areas.map((a: any, aIdx: number) => {
+      areas: areas.map((a: MockArea, aIdx: number) => {
         const unitCount = unitCounts[aIdx] ?? 2;
         const spCountsForArea: number[] = spCounts[aIdx] ?? Array.from({ length: unitCount }, () => 2);
         const UNIT_NAMES = ["核心展示区", "互动体验区", "延伸探索区", "多媒体展示区"];
@@ -535,44 +556,48 @@ function getMockOutput(
     };
   } else if (stage === "space_design") {
     finalContent = {
-      master_design: areas.map((a: any) => ({
+      master_design: areas.map((a: MockArea) => ({
         area_id: a.id,
         area_title: a.title,
         text: defaultTheme.spatial[a.id]?.master || `空间总体设计: 面积规划, 动线流畅, 净高充足, 风格调性契合: ${a.theme}.`
       })),
-      exhibit_design: areas.map((a: any) => ({
+      exhibit_design: areas.map((a: MockArea) => ({
         area_id: a.id,
         area_title: a.title,
         text: defaultTheme.spatial[a.id]?.exhibit || `展品展项设计: 展柜设计, 展品阵列, 重点展示手段设计.`
       })),
-      wall_design: areas.map((a: any) => ({
+      wall_design: areas.map((a: MockArea) => ({
         area_id: a.id,
         area_title: a.title,
         text: defaultTheme.spatial[a.id]?.wall || `展立面设计: 墙体结构, 质感肌理, 材质工艺参数.`
       })),
-      digital_design: areas.map((a: any) => ({
+      digital_design: areas.map((a: MockArea) => ({
         area_id: a.id,
         area_title: a.title,
         text: defaultTheme.spatial[a.id]?.digital || `多媒体互动: 声光电集成系统, 体验交互动效描述.`
       })),
-      lighting_design: areas.map((a: any) => ({
+      lighting_design: areas.map((a: MockArea) => ({
         area_id: a.id,
         area_title: a.title,
         text: defaultTheme.spatial[a.id]?.lighting || `灯光照明设计: 基础照度, 特点聚焦射灯, 动态色温参数.`
       }))
     };
   } else if (stage === "prompt_integration") {
-    const curationOut = db.getOutput(projectId, "curation")?.content;
-    const spaceOut = db.getOutput(projectId, "space_design")?.content;
+    const curationOut = db.getOutput(projectId, "curation")?.content as Record<string, unknown> | undefined;
+    const spaceOut = db.getOutput(projectId, "space_design")?.content as Record<string, unknown> | undefined;
+
+    interface AreaTextEntry { area_id: string; text: string }
+    const findText = (list: unknown, id: string): string | undefined =>
+      Array.isArray(list) ? (list as AreaTextEntry[]).find((p) => p.area_id === id)?.text : undefined;
 
     finalContent = {
-      prompts_table: areas.map((a: any) => {
-        const p1 = curationOut?.part1_prompt?.find((p: any) => p.area_id === a.id)?.text || `Theme: ${defaultTheme.name}. Area: ${a.title}. ${a.theme}`;
-        const p2 = spaceOut?.master_design?.find((p: any) => p.area_id === a.id)?.text || "Standard architectural space description.";
-        const p3 = spaceOut?.exhibit_design?.find((p: any) => p.area_id === a.id)?.text || "Standard exhibit description.";
-        const p4 = spaceOut?.wall_design?.find((p: any) => p.area_id === a.id)?.text || "Standard wall facade description.";
-        const p5 = spaceOut?.digital_design?.find((p: any) => p.area_id === a.id)?.text || "Standard multimedia description.";
-        const p6 = spaceOut?.lighting_design?.find((p: any) => p.area_id === a.id)?.text || "Standard lighting configuration.";
+      prompts_table: areas.map((a: MockArea) => {
+        const p1 = findText((curationOut as { part1_prompt?: unknown } | undefined)?.part1_prompt, a.id) || `Theme: ${defaultTheme.name}. Area: ${a.title}. ${a.theme}`;
+        const p2 = findText(spaceOut?.master_design, a.id) || "Standard architectural space description.";
+        const p3 = findText(spaceOut?.exhibit_design, a.id) || "Standard exhibit description.";
+        const p4 = findText(spaceOut?.wall_design, a.id) || "Standard wall facade description.";
+        const p5 = findText(spaceOut?.digital_design, a.id) || "Standard multimedia description.";
+        const p6 = findText(spaceOut?.lighting_design, a.id) || "Standard lighting configuration.";
 
         const baseMJ = `exhibition hall design, ${a.title}, ${p1}, space layout: ${p2}, exhibiting ${p3}, facade design: ${p4}, interactive technology: ${p5}, illuminated by ${p6}, clean rendering, modern interior design, photorealistic, architectural photography, shot on 35mm lens, high-end details, 8k resolution, aspect ratio 16:9 --ar 16:9 --v 6.0`;
         const baseSD = `masterpiece, ultra-detailed architectural concept photography, ${a.title} exhibition room, ${p1}, architecture layout: ${p2}, display vitrines ${p3}, walls: ${p4}, smart screen screens: ${p5}, studio lighting: ${p6}, cinematic render, sharp focus, raytracing`;
@@ -755,9 +780,9 @@ export async function runAgentStage(
           updatedAt: new Date().toISOString()
         };
         log(`✅ 大模型真实响应解析成功，已生成结构化内容（${effectiveModel}）。`);
-      } catch (e: any) {
+      } catch (e: unknown) {
         // LLM likely hit output token limit — try repairing the truncated JSON first
-        let repairedContent: any = null;
+        let repairedContent: unknown = null;
         try { repairedContent = JSON.parse(repairTruncatedJson(jsonStr)); } catch { /* repair failed */ }
 
         if (repairedContent !== null) {
@@ -772,7 +797,7 @@ export async function runAgentStage(
           log(`⚠️ 模型输出因 Token 限制被截断，已自动修复不完整的 JSON。部分末尾内容可能不完整，建议使用支持更大输出上下文的模型（如 kimi-32k、GPT-4o）。`);
         } else {
           const preview = responseText.slice(0, 300).replace(/\n/g, " ");
-          log(`⚠️ JSON解析失败，已回退本地模板。原因: ${e.message}。响应预览(前300字): ${preview}`);
+          log(`⚠️ JSON解析失败，已回退本地模板。原因: ${errorMessage(e)}。响应预览(前300字): ${preview}`);
           output = getMockOutput(projectId, stage, outputType, themeKey, curationParams);
         }
       }
@@ -797,11 +822,11 @@ export async function runAgentStage(
     db.saveProject(project);
 
     return output;
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error(`Agent task execution failed for ${stage}:`, err);
     currentTask.status = "error";
-    currentTask.error = err.message;
-    log(`Error executing task: ${err.message}`);
+    currentTask.error = errorMessage(err);
+    log(`Error executing task: ${errorMessage(err)}`);
     db.saveTask(currentTask);
     throw err;
   }

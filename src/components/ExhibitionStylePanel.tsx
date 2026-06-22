@@ -8,9 +8,10 @@ import {
   emptyZoneStyle, autoMatchAttrs, getDefaultAttr, buildStylePrompt, findCategory, findSubtype,
 } from "@/lib/exhibitionStyleOptions";
 import { getAreaLabel } from "@/lib/curationLabels";
+import type { CurationArea, CurationData } from "@/lib/curationTypes";
 
 interface ExhibitionStylePanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   config: ExhibitionStyleConfig;
   onChange: (config: ExhibitionStyleConfig) => void;
   onSave: (config: ExhibitionStyleConfig) => Promise<void>;
@@ -18,8 +19,8 @@ interface ExhibitionStylePanelProps {
 }
 
 // 汇总展区布展内容文本，供内容感知增强识别关键词。
-function zoneContentText(area: any): string {
-  const units: any[] = area?.units ?? [];
+function zoneContentText(area: CurationArea): string {
+  const units = area?.units ?? [];
   const unitText = units
     .map((u) => [u?.title, u?.content].filter(Boolean).join(" "))
     .join(" ");
@@ -138,7 +139,7 @@ function PromptBlock({
 function ZoneCard({
   area, label, zone, tool, isOpen, onToggle, onChangeZone,
 }: {
-  area: any;
+  area: CurationArea;
   label: string;
   zone: ZoneStyleState;
   tool: string;
@@ -268,7 +269,7 @@ export default function ExhibitionStylePanel({
   const [collapsed, setCollapsed] = useState(false);
   const [openAreas, setOpenAreas] = useState<Record<string, boolean>>({});
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas = curationData?.areas ?? [];
 
   const updateZone = (areaId: string, next: ZoneStyleState) => {
     onChange({ ...config, zones: { ...config.zones, [areaId]: next } });
@@ -305,7 +306,7 @@ export default function ExhibitionStylePanel({
           </div>
 
           <div className="flex flex-col gap-2">
-            {areas.map((area: any, aIdx: number) => {
+            {areas.map((area, aIdx: number) => {
               const zone = config.zones[area.id] ?? emptyZoneStyle();
               return (
                 <ZoneCard

@@ -1,5 +1,6 @@
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
 import type { MatchGroup, UploadedMaterial } from "./designMatchTypes";
+import type { CurationData } from "./curationTypes";
 
 export type { UploadedMaterial } from "./designMatchTypes";
 
@@ -143,8 +144,8 @@ export const LIGHTING_GROUPS: MatchGroup[] = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export function buildDefaultLightingDesignConfig(curationData: any): LightingDesignConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultLightingDesignConfig(curationData: CurationData | null | undefined): LightingDesignConfig {
+  const areas = curationData?.areas ?? [];
   const result: Record<string, AreaLightingNode> = {};
   for (const area of areas) {
     const units: Record<string, UnitLightingNode> = {};

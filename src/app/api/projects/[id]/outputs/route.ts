@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
 
 export async function PATCH(
   req: NextRequest,
@@ -25,7 +26,7 @@ export async function PATCH(
         };
     db.saveOutput(record);
     return NextResponse.json(record);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

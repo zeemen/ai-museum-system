@@ -4,6 +4,7 @@
 // 层高改为数值参数（步长 10cm，默认 400cm）；空间要素收录 5 类维度：
 // 垂直关系 / 平面形态 / 窗（墙面围合采光） / 顶（天花屋顶） / 地（地面形态）。
 // 该配置只设定到「展区」层级；展区下的单元、子分区自动延续展区的建筑条件参数。
+import type { CurationData } from "./curationTypes";
 
 export interface ArchConditionOption {
   id: string;
@@ -198,7 +199,7 @@ export function normalizeAreaArchCondition(raw: unknown): AreaArchConditionState
   return base;
 }
 
-export function buildDefaultArchConditionConfig(curationData: any): ArchConditionConfig {
+export function buildDefaultArchConditionConfig(curationData: CurationData | null | undefined): ArchConditionConfig {
   const areas: Record<string, AreaArchConditionState> = {};
   for (const area of curationData?.areas ?? []) {
     areas[area.id] = emptyAreaArchCondition();

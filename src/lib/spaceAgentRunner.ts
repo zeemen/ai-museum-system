@@ -1,6 +1,8 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { getMethodology } from "./methodologies";
+import { errorMessage } from "./errors";
+import type { CurationData, CurationArea, CurationUnit, CurationSubPartition, CurationExhibit } from "./curationTypes";
 import type { AreaSizeConfig } from "./areaSizeTypes";
 import type { SpaceConditionConfig } from "./spaceConditionOptions";
 import { formatConditionForPrompt } from "./spaceConditionOptions";
@@ -52,7 +54,7 @@ interface HierarchyOptions {
 }
 
 // 渲染单个节点的「内容大纲 / 布展大纲」输入块
-function nodeOutlineBlock(node: any, indent: string, max: number): string {
+function nodeOutlineBlock(node: { content?: string; contentOutline?: string }, indent: string, max: number): string {
   const co = (node?.contentOutline ?? "").trim();
   const ct = (node?.content ?? "").trim();
   const lines: string[] = [];
@@ -62,15 +64,15 @@ function nodeOutlineBlock(node: any, indent: string, max: number): string {
 }
 
 export function buildHierarchyText(
-  curationData: any,
+  curationData: CurationData,
   areaConfig?: AreaSizeConfig,
   spaceCondition?: SpaceConditionConfig,
   archCondition?: ArchConditionConfig,
   styleDescConfig?: StyleDescConfig,
   opts: HierarchyOptions = {}
 ): string {
-  const areas: any[] = curationData.areas ?? [];
-  return areas.map((area: any) => {
+  const areas: CurationArea[] = curationData.areas ?? [];
+  return areas.map((area: CurationArea) => {
     const areaSize    = areaConfig?.areas[area.id]?.area;
     const areaSizeStr = areaSize ? `面积${areaSize}m²` : "";
     const areaCond    = spaceCondition?.areas[area.id];
@@ -83,20 +85,20 @@ export function buildHierarchyText(
     const contextLine   = [areaSizeStr, condStr, archStr, areaStyleStr].filter(Boolean).join(" | ");
 
     const exhibitLines = opts.showExhibits
-      ? (area.exhibits ?? []).map((ex: any) =>
+      ? (area.exhibits ?? []).map((ex: CurationExhibit) =>
           `    ★ 重点展项"${ex.title}"：${(ex.content ?? "").slice(0, 80)}`
         ).join("\n")
       : "";
 
-    const unitLines = (area.units ?? []).map((unit: any) => {
+    const unitLines = (area.units ?? []).map((unit: CurationUnit) => {
       const unitSize      = areaConfig?.areas[area.id]?.units[unit.id]?.area;
       const unitSizeStr   = unitSize ? ` ${unitSize}m²` : "";
       const unitStyleNode = styleDescConfig?.areas[area.id]?.units[unit.id]?.style;
       const unitStyleText = unitStyleNode ? getNodeStyleText(unitStyleNode) : "";
       const unitStyleStr  = unitStyleText ? ` 风格: ${unitStyleText.slice(0, 100)}` : "";
 
-      const realSps: any[] = unit.subPartitions ?? [];
-      const spLines = realSps.map((sp: any) => {
+      const realSps: CurationSubPartition[] = unit.subPartitions ?? [];
+      const spLines = realSps.map((sp: CurationSubPartition) => {
         const spSize      = areaConfig?.areas[area.id]?.units[unit.id]?.subPartitions[sp.id]?.area;
         const spSizeStr   = spSize ? ` ${spSize}m²` : "";
         const spStyleNode = styleDescConfig?.areas[area.id]?.units[unit.id]?.subPartitions[sp.id];
@@ -120,11 +122,11 @@ ${exhibitLines ? exhibitLines + "\n" : ""}${unitLines}`;
   }).join("\n\n");
 }
 
-function buildJsonSkeleton(curationData: any): string {
-  const areas: any[] = curationData.areas ?? [];
-  return "{\n" + areas.map((area: any) => {
-    const unitEntries = (area.units ?? []).map((unit: any) => {
-      const spEntries = (unit.subPartitions ?? []).map((sp: any) =>
+function buildJsonSkeleton(curationData: CurationData): string {
+  const areas: CurationArea[] = curationData.areas ?? [];
+  return "{\n" + areas.map((area: CurationArea) => {
+    const unitEntries = (area.units ?? []).map((unit: CurationUnit) => {
+      const spEntries = (unit.subPartitions ?? []).map((sp: CurationSubPartition) =>
         `          "${sp.id}": { "content": "..." }`
       ).join(",\n");
       return `      "${unit.id}": {\n        "content": "...",\n        "subPartitions": {\n${spEntries}\n        }\n      }`;
@@ -144,7 +146,7 @@ const OUTLINE_CONTRACT = `【内容大纲 / 布展大纲 对应要求（强约�
 // ─── Specialized prompt for master_design ─────────────────────────────────────
 
 function buildMasterDesignPrompt(
-  curationData: any,
+  curationData: CurationData,
   areaConfig?: AreaSizeConfig,
   spaceCondition?: SpaceConditionConfig,
   archCondition?: ArchConditionConfig,
@@ -187,7 +189,7 @@ ${jsonSkeleton}`;
 // ─── Specialized prompt for exhibit_design ────────────────────────────────────
 
 function buildExhibitDesignPrompt(
-  curationData: any,
+  curationData: CurationData,
   areaConfig?: AreaSizeConfig,
   spaceCondition?: SpaceConditionConfig,
   archCondition?: ArchConditionConfig,
@@ -240,7 +242,7 @@ ${jsonSkeleton}`;
 // ─── Specialized prompt for wall_design ──────────────────────────────────────
 
 function buildWallDesignPrompt(
-  curationData: any,
+  curationData: CurationData,
   areaConfig?: AreaSizeConfig,
   spaceCondition?: SpaceConditionConfig,
   archCondition?: ArchConditionConfig,
@@ -293,7 +295,7 @@ ${jsonSkeleton}`;
 // ─── Specialized prompt for lighting_design ───────────────────────────────────
 
 function buildLightingDesignPrompt(
-  curationData: any,
+  curationData: CurationData,
   areaConfig?: AreaSizeConfig,
   spaceCondition?: SpaceConditionConfig,
   archCondition?: ArchConditionConfig,
@@ -346,7 +348,7 @@ ${jsonSkeleton}`;
 // ─── Specialized prompt for digital_design (multimedia) ───────────────────────
 
 function buildMultimediaDesignPrompt(
-  curationData: any,
+  curationData: CurationData,
   areaConfig?: AreaSizeConfig,
   spaceCondition?: SpaceConditionConfig,
   archCondition?: ArchConditionConfig,
@@ -398,7 +400,7 @@ ${jsonSkeleton}`;
 
 // ─── Generic discipline prompt ─────────────────────────────────────────────────
 
-function buildPrompt(disciplineId: DisciplineId, curationData: any, areaConfig?: AreaSizeConfig, spaceCondition?: SpaceConditionConfig, archCondition?: ArchConditionConfig, styleDescConfig?: StyleDescConfig): string {
+function buildPrompt(disciplineId: DisciplineId, curationData: CurationData, areaConfig?: AreaSizeConfig, spaceCondition?: SpaceConditionConfig, archCondition?: ArchConditionConfig, styleDescConfig?: StyleDescConfig): string {
   const discipline = SPACE_DISCIPLINES.find(d => d.id === disciplineId)!;
   const name        = curationData.name        ?? "展馆";
   const theme       = curationData.theme       ?? "";
@@ -431,7 +433,7 @@ ${OUTLINE_CONTRACT}
 ${jsonSkeleton}`;
 }
 
-function buildMockAreas(curationData: any, label: string): Record<string, SpaceAreaOutput> {
+function buildMockAreas(curationData: CurationData, label: string): Record<string, SpaceAreaOutput> {
   const result: Record<string, SpaceAreaOutput> = {};
   for (const area of (curationData.areas ?? [])) {
     const units: Record<string, SpaceUnitOutput> = {};
@@ -476,7 +478,7 @@ export async function runSpaceSubAgent(
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
 
-  const curationData = curationOutput.content;
+  const curationData = curationOutput.content as CurationData;
   const discipline   = SPACE_DISCIPLINES.find(d => d.id === disciplineId)!;
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
 
@@ -557,8 +559,8 @@ export async function runSpaceSubAgent(
     try {
       areas = JSON.parse(jsonStr);
       emit("log", `[${discipline.label}] ✅ 解析成功`);
-    } catch (e: any) {
-      emit("log", `[${discipline.label}] ⚠️ JSON解析失败，使用模板数据。原因: ${e.message}`);
+    } catch (e: unknown) {
+      emit("log", `[${discipline.label}] ⚠️ JSON解析失败，使用模板数据。原因: ${errorMessage(e)}`);
       areas = buildMockAreas(curationData, discipline.label);
     }
   } else {
@@ -570,7 +572,7 @@ export async function runSpaceSubAgent(
 
   // Merge into the shared space_design output
   const existing    = db.getOutput(projectId, "space_design");
-  const merged      = { ...(existing?.content ?? {}), [disciplineId]: areas };
+  const merged: Record<string, unknown> = { ...((existing?.content ?? {}) as Record<string, unknown>), [disciplineId]: areas };
   db.saveOutput({
     id: `out_${projectId}_space_design`,
     projectId,

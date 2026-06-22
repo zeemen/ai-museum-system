@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { runAgentStage, CurationParams, ModelOverride, AgentStreamCallback } from "@/lib/agentRunner";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { errorMessage } from "@/lib/errors";
 
 export async function POST(
   req: NextRequest,
@@ -69,8 +70,8 @@ export async function POST(
         const output = await runAgentStage(id, stage, curationParams, spaceStyleDesc, modelOverride, onStream);
         const task = db.getTask(id, stage);
         send({ type: "done", output, taskLogs: task?.logs ?? [] });
-      } catch (err: any) {
-        send({ type: "error", msg: err.message });
+      } catch (err: unknown) {
+        send({ type: "error", msg: errorMessage(err) });
       } finally {
         controller.close();
       }

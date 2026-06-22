@@ -1,5 +1,6 @@
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
 import type { MatchGroup, UploadedMaterial } from "./designMatchTypes";
+import type { CurationData } from "./curationTypes";
 
 export type { UploadedMaterial } from "./designMatchTypes";
 
@@ -130,8 +131,8 @@ export const MULTIMEDIA_GROUPS: MatchGroup[] = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export function buildDefaultMultimediaDesignConfig(curationData: any): MultimediaDesignConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultMultimediaDesignConfig(curationData: CurationData | null | undefined): MultimediaDesignConfig {
+  const areas = curationData?.areas ?? [];
   const result: Record<string, AreaMultimediaNode> = {};
   for (const area of areas) {
     const units: Record<string, UnitMultimediaNode> = {};

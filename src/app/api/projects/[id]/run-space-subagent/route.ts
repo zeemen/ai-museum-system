@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { runSpaceSubAgent, DisciplineId } from "@/lib/spaceAgentRunner";
 import { AgentStreamCallback, ModelOverride } from "@/lib/agentRunner";
+import { errorMessage } from "@/lib/errors";
 
 export async function POST(
   req: NextRequest,
@@ -48,8 +49,8 @@ export async function POST(
           styleDescText ?? undefined
         );
         send({ type: "done", disciplineId, areas: output.areas, updatedAt: output.updatedAt });
-      } catch (err: any) {
-        send({ type: "error", msg: err.message });
+      } catch (err: unknown) {
+        send({ type: "error", msg: errorMessage(err) });
       } finally {
         controller.close();
       }

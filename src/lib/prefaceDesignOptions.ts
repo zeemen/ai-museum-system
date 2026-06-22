@@ -3,6 +3,7 @@
 // 序厅 = 首展区 areas[0]，以「序厅一句话 + 7 类型 + 4 关键参数 + 主形象墙」生成整体效果图 prompt。
 // 序厅在 02「展示空间·各展区建筑条件」里的完整建筑数据（层高 + 顶/地/窗/垂直 + 平面尺寸）沿用进本阶段。
 import { formatArchConditionForPrompt, type AreaArchConditionState } from "./archConditionOptions";
+import type { CurationArea, CurationData } from "./curationTypes";
 
 // ── 7 种序厅类型（空间叙事模型，含馆类型适配） ─────────────────────────────────
 export interface PrefaceTypeOption {
@@ -135,7 +136,7 @@ function defaultLightEnv(museumType?: string): string {
   return "cultural";
 }
 
-export function buildDefaultPrefaceDesignConfig(_curationData: any, museumType?: string): PrefaceDesignConfig {
+export function buildDefaultPrefaceDesignConfig(_curationData: CurationData | null | undefined, museumType?: string): PrefaceDesignConfig {
   const reco = [...recommendPrefaceTypes(museumType)];
   return {
     oneLine: "",
@@ -158,7 +159,7 @@ const truncTxt = (s: string | undefined, max: number): string =>
 // archCond = 02「各展区建筑条件」中序厅(areas[0])的完整条件（层高 + 顶/地/窗/垂直 + 平面尺寸），整体沿用。
 export function buildPrefacePrompt(
   config: PrefaceDesignConfig,
-  area0: any,                              // curationData.areas[0]
+  area0: CurationArea | null | undefined,  // curationData.areas[0]
   archCond?: AreaArchConditionState | null, // 02 序厅完整建筑条件
   styleText?: string,                       // 03 风格定位摘要（字符串）
   museumType?: string,

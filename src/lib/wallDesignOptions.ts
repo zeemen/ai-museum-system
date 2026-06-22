@@ -1,5 +1,6 @@
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
 import type { MatchGroup, UploadedMaterial } from "./designMatchTypes";
+import type { CurationData } from "./curationTypes";
 
 export type { UploadedMaterial } from "./designMatchTypes";
 
@@ -140,8 +141,8 @@ export const WALL_GROUPS: MatchGroup[] = [
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-export function buildDefaultWallDesignConfig(curationData: any): WallDesignConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultWallDesignConfig(curationData: CurationData | null | undefined): WallDesignConfig {
+  const areas = curationData?.areas ?? [];
   const result: Record<string, AreaWallNode> = {};
   for (const area of areas) {
     const units: Record<string, UnitWallNode> = {};

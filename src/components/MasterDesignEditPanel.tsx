@@ -4,13 +4,14 @@ import React, { useState, useEffect } from "react";
 import { ChevronDown, ChevronRight, Save, CheckCircle2, Edit3 } from "lucide-react";
 import NodeOutlineRef from "@/components/NodeOutlineRef";
 import { getAreaLabel, getUnitLabel, getSpLabel } from "@/lib/curationLabels";
+import type { CurationArea } from "@/lib/curationTypes";
 
 interface SpaceNodeOutput { content: string }
 interface SpaceUnitOutput extends SpaceNodeOutput { subPartitions: Record<string, SpaceNodeOutput> }
 interface SpaceAreaOutput extends SpaceNodeOutput { units: Record<string, SpaceUnitOutput> }
 
 interface MasterDesignEditPanelProps {
-  curationAreas: any[];
+  curationAreas: CurationArea[];
   areas: Record<string, SpaceAreaOutput> | null;
   onSave: (areas: Record<string, SpaceAreaOutput>) => Promise<void>;
   saving: boolean;
@@ -89,7 +90,7 @@ export default function MasterDesignEditPanel({
 
       {/* Area list */}
       <div className="flex flex-col gap-2">
-        {curationAreas.map((area: any, aIdx: number) => {
+        {curationAreas.map((area, aIdx: number) => {
           const areaOut    = local[area.id] ?? EMPTY_AREA;
           const hasArea    = !!areaOut.content;
           const isAreaOpen = !!openAreas[area.id];
@@ -139,7 +140,7 @@ export default function MasterDesignEditPanel({
                   </div>
 
                   {/* Units */}
-                  {(area.units ?? []).map((unit: any, uIdx: number) => {
+                  {(area.units ?? []).map((unit, uIdx: number) => {
                     const unitOut    = areaOut.units[unit.id] ?? EMPTY_UNIT;
                     const hasUnit    = !!unitOut.content;
                     const isUnitOpen = !!openUnits[unit.id];
@@ -188,7 +189,7 @@ export default function MasterDesignEditPanel({
                             </div>
 
                             {/* Sub-partitions */}
-                            {(unit.subPartitions ?? []).map((sp: any, spIdx: number) => {
+                            {(unit.subPartitions ?? []).map((sp, spIdx: number) => {
                               const spOut    = unitOut.subPartitions[sp.id] ?? EMPTY_NODE;
                               const hasSp    = !!spOut.content;
                               const isSpOpen = !!openSps[sp.id];

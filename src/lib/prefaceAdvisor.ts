@@ -9,6 +9,7 @@ import {
   PREFACE_TYPES, LIGHT_ENV, SIGHTLINE_FOCUS, HEIGHT_COMP,
 } from "./prefaceDesignOptions";
 import { formatArchConditionForPrompt, normalizeAreaArchCondition } from "./archConditionOptions";
+import type { CurationData, CurationArea } from "./curationTypes";
 
 /* ────────────────────────────────────────────────────────────────────────────
  * 顶级序厅设计师 SKILL（系统提示词，亦作为该子系统的设计知识总纲）
@@ -99,19 +100,21 @@ const trunc = (v: unknown, max = 2600): string => {
 };
 
 // 序厅 = 首展区 areas[0]
-function prefaceArea(curation: any): any {
+function prefaceArea(curation: CurationData | null | undefined): CurationArea | null {
   return (curation?.areas ?? [])[0] ?? null;
 }
 
 // 序厅在 02「各展区建筑条件」的完整数据（层高 + 顶/地/窗/垂直 + 平面尺寸），整体沿用。
 function prefaceArchText(projectId: string, area0Id?: string): string {
-  const arch: any = db.getOutput(projectId, "arch_condition")?.content;
+  const arch = db.getOutput(projectId, "arch_condition")?.content as
+    | { areas?: Record<string, unknown> }
+    | undefined;
   const raw = area0Id ? arch?.areas?.[area0Id] : undefined;
   if (!raw) return "（02 未填序厅建筑条件）";
   return formatArchConditionForPrompt(normalizeAreaArchCondition(raw));
 }
 
-function buildUserPrompt(curation: any, projectId: string, style: unknown, positioning: unknown): string {
+function buildUserPrompt(curation: CurationData | null | undefined, projectId: string, style: unknown, positioning: unknown): string {
   const a0 = prefaceArea(curation);
   return `请为以下展馆的**序厅（首展区）**做顶级序厅设计。
 
@@ -164,7 +167,7 @@ export async function runPrefaceAdvise(
 ): Promise<PrefaceAdviseResult> {
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
-  const curation = curationOutput.content;
+  const curation = curationOutput.content as CurationData;
 
   const museumText = `${curation?.name ?? ""} ${curation?.theme ?? ""} ${curation?.positioning ?? ""}`;
   const base = buildDefaultPrefaceDesignConfig(curation, museumText);

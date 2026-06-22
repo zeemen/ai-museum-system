@@ -15,6 +15,12 @@ import { RunParams } from "@/components/RunParamsPanel";
 import type { AreaSizeConfig } from "@/lib/areaSizeTypes";
 import type { ArchConditionConfig } from "@/lib/archConditionOptions";
 import type { SpaceConditionConfig } from "@/lib/spaceConditionOptions";
+import type { CurationData, CurationArea } from "@/lib/curationTypes";
+
+// Nested shape of a saved space-design discipline output (area → unit → sub-partition).
+interface SpaceNodeOutput { content: string }
+interface SpaceUnitOutput extends SpaceNodeOutput { subPartitions: Record<string, SpaceNodeOutput> }
+interface SpaceAreaOutput extends SpaceNodeOutput { units: Record<string, SpaceUnitOutput> }
 
 interface MasterOverride {
   enabled: boolean;
@@ -25,7 +31,7 @@ interface MasterOverride {
 }
 
 interface SpaceEnvironmentPanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   // 建筑图纸上传（原项目资料中心「建筑图纸」，迁为本版块首个模块）
   fileList: UploadedFile[];
   uploadingFiles: boolean;
@@ -44,12 +50,12 @@ interface SpaceEnvironmentPanelProps {
   onSpaceConditionChange: (config: SpaceConditionConfig) => void;
   onSpaceConditionSave: (config: SpaceConditionConfig) => Promise<void>;
   // 空间总体设计 子 Agent（原「主案设计」，id 仍为 master_design）
-  spaceOut: Record<string, any>;
+  spaceOut: Record<string, unknown>;
   defaultRunParams: RunParams | null;
   runningDiscipline: string | null;
   streamingText: string;
   onRunDiscipline: (disciplineId: DisciplineId, override?: RunParams) => void;
-  onSaveDisciplineOutput: (disciplineId: DisciplineId, areas: Record<string, any>) => Promise<void>;
+  onSaveDisciplineOutput: (disciplineId: DisciplineId, areas: Record<string, SpaceAreaOutput>) => Promise<void>;
   savingDisciplineOutput?: boolean;
 }
 
@@ -80,7 +86,7 @@ export default function SpaceEnvironmentPanel({
   savingDisciplineOutput = false,
 }: SpaceEnvironmentPanelProps) {
   const masterId = MASTER_DISCIPLINE.id;
-  const curationAreas: any[] = curationData?.areas ?? [];
+  const curationAreas: CurationArea[] = curationData?.areas ?? [];
 
   const [override, setOverride]       = useState<MasterOverride>({ enabled: false, provider: "gemini", modelName: "gemini-2.0-flash", apiKey: "", apiBase: "" });
   const [showOverride, setShowOverride] = useState(false);
@@ -259,7 +265,7 @@ export default function SpaceEnvironmentPanel({
             {/* Editable master output */}
             <MasterDesignEditPanel
               curationAreas={curationAreas}
-              areas={spaceOut[masterId] ?? null}
+              areas={(spaceOut[masterId] as Record<string, SpaceAreaOutput> | undefined) ?? null}
               onSave={areas => onSaveDisciplineOutput(masterId, areas)}
               saving={savingDisciplineOutput}
             />

@@ -18,9 +18,10 @@ import {
   MATERIAL_CATEGORIES, MATERIALS_BY_CAT, MUSEUM_MATERIAL_RECO, CLASSIC_COMBOS,
   BASE_MATERIALS, type MaterialCat,
 } from "@/lib/titleBoardMaterials";
+import type { CurationData } from "@/lib/curationTypes";
 
 interface TitleDesignPanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   config: TitleDesignConfig | null;
   saving: boolean;
   onChange: (c: TitleDesignConfig) => void;

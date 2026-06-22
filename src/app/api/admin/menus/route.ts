@@ -1,17 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
+
+interface OptionMenuBody {
+  id?: string;
+  type?: string;
+  label?: string;
+  description?: string;
+  sortOrder?: number | string;
+}
 
 export async function GET(req: NextRequest) {
   try {
     return NextResponse.json(db.getOptionMenus());
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) as OptionMenuBody;
     const { id, type, label, description, sortOrder } = body;
 
     if (!type || !label) {
@@ -27,8 +36,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(saved);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
@@ -43,7 +52,7 @@ export async function DELETE(req: NextRequest) {
 
     const success = db.deleteOptionMenu(id);
     return NextResponse.json({ success });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

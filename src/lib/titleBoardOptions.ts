@@ -5,6 +5,7 @@ import {
   MOUNT_MODES, MAT_TIERS, LIGHTING, COLOR_TEMPS, INFO_DENSITY, GRAPHIC_FOCUS,
   type SwatchOption, type MotifOption,
 } from "./titleBoardData";
+import type { CurationData } from "./curationTypes";
 
 export {
   CRAFT_TITLE, MAT_PANEL, MOUNT, FONT_TITLE, BODY_FONTS, LAYOUT, DECOR,
@@ -119,10 +120,10 @@ const cloneLevelSpec = (): Record<TitleBoardLevel, LevelDesign> => ({
 });
 
 // ── 默认配置 ────────────────────────────────────────────────────────────────
-export function buildDefaultTitleDesignConfig(curationData: any): TitleDesignConfig {
-  const areas: any[] = curationData?.areas ?? [];
+export function buildDefaultTitleDesignConfig(curationData: CurationData | null | undefined): TitleDesignConfig {
+  const areas = curationData?.areas ?? [];
   const areaStyles: Record<string, TitleBoardAreaStyle> = {};
-  areas.forEach((a: any, i: number) => {
+  areas.forEach((a, i) => {
     areaStyles[a.id] = {
       color: COLOR_PALETTE[i % COLOR_PALETTE.length].id,
       motif: MOTIFS[i % MOTIFS.length].id,
@@ -170,13 +171,13 @@ export function resolveAreaStyle(config: TitleDesignConfig, areaId: string, area
 }
 
 // ── 摊平为 board 列表（树由 01 大纲派生，注入该级设计参数） ─────────────────────
-export function resolveBoards(curationData: any, config: TitleDesignConfig): TitleBoard[] {
+export function resolveBoards(curationData: CurationData | null | undefined, config: TitleDesignConfig): TitleBoard[] {
   const out: TitleBoard[] = [];
-  const areas: any[] = curationData?.areas ?? [];
+  const areas = curationData?.areas ?? [];
   const ns = config.sys.numStyle;
   const depth = config.sys.levels;
 
-  areas.forEach((area: any, pi: number) => {
+  areas.forEach((area, pi) => {
     const { color, motif } = resolveAreaStyle(config, area.id, pi);
     const ov = (key: string) => config.overrides[key] ?? {};
 
@@ -189,7 +190,7 @@ export function resolveBoards(curationData: any, config: TitleDesignConfig): Tit
     });
     if (depth === "1") return;
 
-    (area.units ?? []).forEach((unit: any, ui: number) => {
+    (area.units ?? []).forEach((unit, ui) => {
       const uKey = `${area.id}/${unit.id}`;
       const uOv = ov(uKey);
       const uNum = genNumber(ns, "unit", pi, ui, 0);
@@ -200,7 +201,7 @@ export function resolveBoards(curationData: any, config: TitleDesignConfig): Tit
       });
       if (depth !== "3") return;
 
-      (unit.subPartitions ?? []).forEach((sp: any, gi: number) => {
+      (unit.subPartitions ?? []).forEach((sp, gi) => {
         const gKey = `${area.id}/${unit.id}/${sp.id}`;
         const gOv = ov(gKey);
         const gNum = genNumber(ns, "group", pi, ui, gi);
@@ -313,7 +314,7 @@ export function buildBoardPrompt(board: TitleBoard, config: TitleDesignConfig, v
 }
 
 /** 系列对比（全部展区板并列，展区级设计统一、各展区色/底纹差异）。 */
-export function buildSeriesPrompt(curationData: any, config: TitleDesignConfig): { cn: string; en: string } {
+export function buildSeriesPrompt(curationData: CurationData | null | undefined, config: TitleDesignConfig): { cn: string; en: string } {
   const parts = resolveBoards(curationData, config).filter(b => b.level === "part" && b.titleCn);
   const d = config.sys.level.part;
   const { craft, font, layout } = designWords(d);
@@ -348,7 +349,7 @@ export function engineSuffix(en: string, tool: string): string {
 // ── 一致性检查（三级分设、同级一致） ──────────────────────────────────────────
 export interface ConsistencyCheck { ok: boolean; text: string; }
 
-export function runConsistencyChecks(config: TitleDesignConfig, curationData: any): ConsistencyCheck[] {
+export function runConsistencyChecks(config: TitleDesignConfig, curationData: CurationData | null | undefined): ConsistencyCheck[] {
   const checks: ConsistencyCheck[] = [];
   const L = config.sys.level;
   const parts = resolveBoards(curationData, config).filter(b => b.level === "part");

@@ -100,7 +100,7 @@ export interface AgentOutput {
   projectId: string;
   stage: string; // 'curation' | 'space_design' | 'prompt_integration'
   type: string; // 'outline' | 'spatial' | 'prompts'
-  content: any; // Schema specific contents
+  content: unknown; // Schema-specific persisted payload; narrow at point of use
   isLocked: boolean;
   updatedAt: string;
 }
@@ -155,7 +155,7 @@ export interface OutputVersion {
   projectId: string;
   stage: string;
   version: number;
-  content: any;
+  content: unknown;
   modifiedBy: string;
   comment: string;
   createdAt: string;
@@ -322,12 +322,12 @@ export function initDb() {
   } else {
     // Check if some fields are missing (schema upgrade)
     try {
-      const current = JSON.parse(fs.readFileSync(DB_FILE, "utf-8"));
+      const current: Record<string, unknown> = JSON.parse(fs.readFileSync(DB_FILE, "utf-8"));
       let updated = false;
-      
+
       for (const key of Object.keys(INITIAL_DB)) {
         if (!(key in current)) {
-          current[key] = (INITIAL_DB as any)[key];
+          current[key] = INITIAL_DB[key as keyof DatabaseSchema];
           updated = true;
         }
       }

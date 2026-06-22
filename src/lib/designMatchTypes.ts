@@ -6,6 +6,7 @@
 // 构建、菜单库清单、结果校验均可复用。
 
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
+import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 
 // 模块级上传资料（如展品展项清单、材质样册、点位表等）。
 export interface UploadedMaterial {
@@ -41,11 +42,11 @@ export function optionLibraryText(groups: MatchGroup[]): string {
 }
 
 // 为匹配输出构建 JSON 骨架（含每个有效子分区的各字段占位）。
-export function buildMatchSkeleton(curationData: any, groups: MatchGroup[]): string {
-  const areas: any[] = curationData.areas ?? [];
+export function buildMatchSkeleton(curationData: CurationData, groups: MatchGroup[]): string {
+  const areas: CurationArea[] = curationData.areas ?? [];
   const fieldStub = `{ ${groups.map((g) => `"${g.field}": []`).join(", ")}, "custom": "" }`;
-  return "{\n  \"areas\": {\n" + areas.map((area: any) => {
-    const unitEntries = (area.units ?? []).map((unit: any) => {
+  return "{\n  \"areas\": {\n" + areas.map((area) => {
+    const unitEntries = (area.units ?? []).map((unit: CurationUnit) => {
       const spEntries = effectiveSubPartitions(unit)
         .map((sp) => `            "${sp.id}": ${fieldStub}`)
         .join(",\n");
@@ -56,29 +57,34 @@ export function buildMatchSkeleton(curationData: any, groups: MatchGroup[]): str
 }
 
 // 单元级骨架（顶部设计等「只划分到单元」的学科）：每个单元一套字段，不下钻子分区。
-export function buildUnitMatchSkeleton(curationData: any, groups: MatchGroup[]): string {
-  const areas: any[] = curationData.areas ?? [];
+export function buildUnitMatchSkeleton(curationData: CurationData, groups: MatchGroup[]): string {
+  const areas: CurationArea[] = curationData.areas ?? [];
   const fieldStub = `{ ${groups.map((g) => `"${g.field}": []`).join(", ")}, "custom": "" }`;
-  return "{\n  \"areas\": {\n" + areas.map((area: any) => {
+  return "{\n  \"areas\": {\n" + areas.map((area) => {
     const unitEntries = (area.units ?? [])
-      .map((unit: any) => `        "${unit.id}": ${fieldStub}`)
+      .map((unit) => `        "${unit.id}": ${fieldStub}`)
       .join(",\n");
     return `      "${area.id}": {\n        "units": {\n${unitEntries}\n        }\n      }`;
   }).join(",\n") + "\n  }\n}";
 }
 
 // 把 AI 返回的某子分区选择裁剪为合法值（校验 id 存在性 + 限制数量），并保留 custom。
-export function sanitizeMatchNode(raw: any, groups: MatchGroup[]): Record<string, string[] | string> {
+export function sanitizeMatchNode(
+  raw: Record<string, unknown> | null | undefined,
+  groups: MatchGroup[]
+): Record<string, string[] | string> {
   const out: Record<string, string[] | string> = {};
   for (const g of groups) {
-    const ids = Array.isArray(raw?.[g.field])
-      ? (raw[g.field] as unknown[]).filter(
+    const value = raw?.[g.field];
+    const ids = Array.isArray(value)
+      ? (value as unknown[]).filter(
           (id): id is string => typeof id === "string" && g.options.some((o) => o.id === id)
         )
       : [];
     out[g.field] = [...new Set(ids)].slice(0, g.max);
   }
-  const custom = typeof raw?.custom === "string" ? raw.custom.trim() : "";
+  const customRaw = raw?.custom;
+  const custom = typeof customRaw === "string" ? customRaw.trim() : "";
   if (custom) out.custom = custom;
   return out;
 }

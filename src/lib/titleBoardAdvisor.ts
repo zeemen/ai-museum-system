@@ -4,6 +4,7 @@
 
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
+import type { CurationData } from "./curationTypes";
 import {
   buildDefaultTitleDesignConfig, type TitleDesignConfig, type TitleBoardLevel, type LevelDesign,
   CRAFT_TITLE, FONT_TITLE, LAYOUT, DECOR, MOUNT_MODES, LIGHTING, COLOR_TEMPS,
@@ -208,7 +209,7 @@ export async function runTitleBoardAdvise(
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
 
-  const base = buildDefaultTitleDesignConfig(curationOutput.content);
+  const base = buildDefaultTitleDesignConfig(curationOutput.content as CurationData);
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
 
   if (!modelOverride?.apiKey) {

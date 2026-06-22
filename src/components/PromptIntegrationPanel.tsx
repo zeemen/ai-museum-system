@@ -16,8 +16,9 @@ import { effectiveSubPartitions, type EffectiveSubPartition } from "@/lib/effect
 import {
   CAMERA_ANGLES, ASPECT_RATIOS, RESOLUTIONS, DISCIPLINE_CHIPS, COMPONENT_META,
   assemblePromptComponents, buildBaseComponents, hasConfigDiscipline,
-  type CameraAngleId, type ResolutionId, type PromptComponents, type DesignConfigs,
+  type CameraAngleId, type ResolutionId, type PromptComponents, type DesignConfigs, type SpaceOut,
 } from "@/lib/promptAssembler";
+import type { CurationArea, CurationData, CurationUnit } from "@/lib/curationTypes";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -25,8 +26,8 @@ type SpOverrides = Record<string, Partial<PromptComponents>>;
 
 interface PromptIntegrationPanelProps {
   projectId?:        string;
-  curationData:      any;
-  spaceOut:          Record<string, any>;
+  curationData:      CurationData | null;
+  spaceOut:          SpaceOut;
   archCondition:     ArchConditionConfig | null;
   areaConfig:        AreaSizeConfig | null;
   museumType:        string;
@@ -261,8 +262,8 @@ function SpBlock({
   override, onOverrideChange,
   canSynth, synthResult, synthRunning, synthStreaming, onSynth,
 }: {
-  area: any; unit: any; effSp: EffectiveSubPartition;
-  spaceOut: Record<string, any>;
+  area: CurationArea; unit: CurationUnit; effSp: EffectiveSubPartition;
+  spaceOut: SpaceOut;
   archCondition: ArchConditionConfig | null;
   areaConfig: AreaSizeConfig | null;
   museumType: string;
@@ -423,15 +424,15 @@ export default function PromptIntegrationPanel({
   const [collapsedAreas, setCollapsedAreas]       = useState<Set<string>>(new Set());
   const [collapsedUnits, setCollapsedUnits]       = useState<Set<string>>(new Set());
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
 
   const configs: DesignConfigs = useMemo(() => ({
     exhibitionStyle, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
   }), [exhibitionStyle, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig]);
 
   const spCount = useMemo(() =>
-    areas.reduce((s: number, a: any) =>
-      s + (a.units ?? []).reduce((t: number, u: any) =>
+    areas.reduce((s: number, a) =>
+      s + (a.units ?? []).reduce((t: number, u) =>
         t + effectiveSubPartitions(u).length, 0), 0),
     [areas]
   );
@@ -556,9 +557,9 @@ export default function PromptIntegrationPanel({
       {/* ── Three-level hierarchy ── */}
       {curationData && areas.length > 0 && (
         <div className="flex flex-col gap-3">
-          {areas.map((area: any) => {
+          {areas.map((area) => {
             const areaCollapsed = collapsedAreas.has(area.id);
-            const areaSpCount = (area.units ?? []).reduce((s: number, u: any) => s + effectiveSubPartitions(u).length, 0);
+            const areaSpCount = (area.units ?? []).reduce((s: number, u) => s + effectiveSubPartitions(u).length, 0);
             return (
               <div key={area.id} className="rounded-xl border border-white/10 overflow-hidden">
 
@@ -578,7 +579,7 @@ export default function PromptIntegrationPanel({
                 {/* ── Units ── */}
                 {!areaCollapsed && (
                   <div className="px-4 pb-3 pt-2 flex flex-col gap-2 border-t border-white/5">
-                    {(area.units ?? []).map((unit: any) => {
+                    {(area.units ?? []).map((unit) => {
                       const unitKey = `${area.id}/${unit.id}`;
                       const unitCollapsed = collapsedUnits.has(unitKey);
                       const effSps = effectiveSubPartitions(unit);

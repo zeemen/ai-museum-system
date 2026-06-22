@@ -166,7 +166,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   // ── Area ──
   const setArea = (aIdx: number, field: keyof Area, val: string) => {
     const n = deepCopy(outline);
-    (n.areas[aIdx] as any)[field] = val;
+    (n.areas[aIdx] as unknown as Record<string, unknown>)[field] = val;
     setOutline(n);
   };
   const addArea = () => {
@@ -196,7 +196,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   // ── Exhibit ──
   const setExhibit = (aIdx: number, eIdx: number, field: keyof Exhibit, val: string) => {
     const n = deepCopy(outline);
-    (n.areas[aIdx].exhibits[eIdx] as any)[field] = val;
+    (n.areas[aIdx].exhibits[eIdx] as unknown as Record<string, unknown>)[field] = val;
     setOutline(n);
   };
   const addExhibit = (aIdx: number) => {
@@ -223,7 +223,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   // ── Unit ──
   const setUnit = (aIdx: number, uIdx: number, field: keyof Unit, val: string) => {
     const n = deepCopy(outline);
-    (n.areas[aIdx].units[uIdx] as any)[field] = val;
+    (n.areas[aIdx].units[uIdx] as unknown as Record<string, unknown>)[field] = val;
     setOutline(n);
   };
   const addUnit = (aIdx: number) => {
@@ -244,7 +244,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   // ── SubPartition ──
   const setSP = (aIdx: number, uIdx: number, spIdx: number, field: keyof SubPartition, val: string) => {
     const n = deepCopy(outline);
-    (n.areas[aIdx].units[uIdx].subPartitions[spIdx] as any)[field] = val;
+    (n.areas[aIdx].units[uIdx].subPartitions[spIdx] as unknown as Record<string, unknown>)[field] = val;
     setOutline(n);
   };
   const addSP = (aIdx: number, uIdx: number) => {
@@ -299,7 +299,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
       {/* Tabs */}
       <div className="flex items-center gap-1 glass-panel p-1 rounded-xl">
         {([["editor", Pencil, "编辑大纲"], ["prompts", Table2, "提示词表"]] as const).map(([v, Icon, label]) => (
-          <button key={v} onClick={() => setView(v as any)}
+          <button key={v} onClick={() => setView(v)}
             className={`flex items-center gap-1.5 flex-1 justify-center px-4 py-2 text-sm font-semibold rounded-lg transition-all ${
               view === v ? "bg-primary text-white shadow-lg shadow-primary/20" : "text-gray-400 hover:text-white hover:bg-white/5"
             }`}>
@@ -322,7 +322,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
                 <label className="text-xs text-gray-500 block mb-1">
                   {f === "name" ? "展馆名称" : f === "theme" ? "核心主题（8-16字）" : "核心定位（一句话）"}
                 </label>
-                <input type="text" value={(outline as any)[f] ?? ""} onChange={(e) => setMeta(f, e.target.value)} className={inp} />
+                <input type="text" value={outline[f] ?? ""} onChange={(e) => setMeta(f, e.target.value)} className={inp} />
               </div>
             ))}
             <div>

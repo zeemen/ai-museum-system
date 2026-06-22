@@ -1,5 +1,6 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
+import type { CurationData, CurationArea } from "./curationTypes";
 
 export interface AreaParts {
   part1: string;
@@ -25,24 +26,23 @@ export interface AreaPromptOutput {
   updatedAt: string;
 }
 
-function extractAreaContent(spaceData: any, disciplineId: string, areaId: string): string {
+function extractAreaContent(spaceData: Record<string, unknown>, disciplineId: string, areaId: string): string {
   const disciplineData = spaceData?.[disciplineId];
   if (!disciplineData) return "";
 
   // New hierarchical format: spaceData[disciplineId][areaId].content
-  const areaData = disciplineData[areaId];
-  if (areaData?.content) return areaData.content;
-
-  // Fallback old flat array format
-  if (Array.isArray(disciplineData)) {
-    const found = disciplineData.find((x: any) => x.area_id === areaId);
-    return found?.text ?? "";
+  if (!Array.isArray(disciplineData)) {
+    const areaData = (disciplineData as Record<string, { content?: string }>)[areaId];
+    if (areaData?.content) return areaData.content;
+    return "";
   }
 
-  return "";
+  // Fallback old flat array format
+  const found = (disciplineData as Array<{ area_id: string; text?: string }>).find((x) => x.area_id === areaId);
+  return found?.text ?? "";
 }
 
-function buildAreaParts(area: any, spaceData: any): AreaParts {
+function buildAreaParts(area: CurationArea, spaceData: Record<string, unknown>): AreaParts {
   return {
     part1: `展区"${area.title}"（风格: ${area.style}）：${(area.content ?? "").slice(0, 200)}`,
     part2: extractAreaContent(spaceData, "master_design", area.id),
@@ -53,7 +53,7 @@ function buildAreaParts(area: any, spaceData: any): AreaParts {
   };
 }
 
-function buildTemplateEngines(area: any, parts: AreaParts): AreaEngines {
+function buildTemplateEngines(area: CurationArea, parts: AreaParts): AreaEngines {
   const base = `${area.title} exhibition space, ${area.style} style, museum interior`;
   const hasLighting = parts.part6.length > 0;
   return {
@@ -64,7 +64,7 @@ function buildTemplateEngines(area: any, parts: AreaParts): AreaEngines {
   };
 }
 
-function buildLLMPrompt(area: any, parts: AreaParts): string {
+function buildLLMPrompt(area: CurationArea, parts: AreaParts): string {
   return `你是一位专业的 AIGC 效果图提示词工程师，负责为展馆效果图生成精准的多引擎提示词。
 
 【展区信息】
@@ -110,11 +110,11 @@ export async function runPromptArea(
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
 
   const spaceOutput = db.getOutput(projectId, "space_design");
-  const spaceData = spaceOutput?.content ?? {};
+  const spaceData = (spaceOutput?.content ?? {}) as Record<string, unknown>;
 
-  const curationData = curationOutput.content;
-  const areas: any[] = curationData.areas ?? [];
-  const area = areas.find((a: any) => a.id === areaId);
+  const curationData = curationOutput.content as CurationData;
+  const areas: CurationArea[] = curationData.areas ?? [];
+  const area = areas.find((a: CurationArea) => a.id === areaId);
   if (!area) throw new Error(`展区 ${areaId} 未找到`);
 
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
@@ -184,7 +184,7 @@ export async function runPromptArea(
 
   // Merge into shared prompt_integration output keyed by areaId
   const existing = db.getOutput(projectId, "prompt_integration");
-  const merged = { ...(existing?.content ?? {}), [areaId]: areaOutput };
+  const merged: Record<string, unknown> = { ...((existing?.content ?? {}) as Record<string, unknown>), [areaId]: areaOutput };
   db.saveOutput({
     id: `out_${projectId}_prompt_integration`,
     projectId,
@@ -196,7 +196,7 @@ export async function runPromptArea(
   });
 
   // Mark project completed when all areas have prompts
-  const completedCount = areas.filter((a: any) => merged[a.id]).length;
+  const completedCount = areas.filter((a: CurationArea) => merged[a.id]).length;
   if (completedCount === areas.length) {
     const p = db.getProject(projectId);
     if (p) { p.status = "completed"; db.saveProject(p); }

@@ -28,7 +28,7 @@ import type { AreaPromptOutput } from "@/lib/promptAgentRunner";
 import type { SpSynthResult } from "@/lib/promptSubPartitionRunner";
 import UserHeader from "@/components/UserHeader";
 import AgentMonitorPanel from "@/components/AgentMonitorPanel";
-import type { CameraAngleId, ResolutionId } from "@/lib/promptAssembler";
+import type { CameraAngleId, ResolutionId, SpaceOut } from "@/lib/promptAssembler";
 import { effectiveSubPartitions } from "@/lib/effectiveSubPartitions";
 import type { AreaSizeConfig } from "@/lib/areaSizeTypes";
 import { buildDefaultAreaSizeConfig } from "@/lib/areaSizeTypes";
@@ -48,19 +48,89 @@ import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
 import { buildDefaultLightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
 import { buildDefaultMultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
+import type { CurationData, CurationArea } from "@/lib/curationTypes";
+import type { Project, AgentTask, AgentOutput, FileAsset, OutputVersion } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
+
+/**
+ * Curation output as read from the DB. Either the structured {@link CurationData}
+ * (current schema) or a legacy outline shape with `curation_outline` /
+ * `content_outline`. All fields optional so both branches narrow safely.
+ */
+interface CurationOut extends CurationData {
+  curation_outline?: { location?: string; philosophy?: string };
+  content_outline?: Array<{
+    area_id: string;
+    area_title: string;
+    area_theme: string;
+    area_content: string;
+    units?: Array<{ title: string; sub_partitions?: string[] }>;
+  }>;
+}
+
+/** Untrusted SSE event payload parsed from a streaming response. */
+interface StreamEvent {
+  type?: string;
+  text?: string;
+  msg?: string;
+  config?: unknown;
+  areas?: unknown;
+  spOutput?: unknown;
+  disciplineId?: string;
+  key?: string;
+  cn?: string;
+  en?: string;
+  rationale?: string;
+  usedLLM?: boolean;
+}
+
+/** Untrusted JSON envelope returned by `GET /api/projects/[id]`. */
+interface ProjectApiResponse {
+  project: Project;
+  files?: FileAsset[];
+  tasks?: AgentTask[];
+  outputs: AgentOutput[];
+}
+
+/**
+ * A stored output row as surfaced in the version-history panel. Extends
+ * {@link AgentOutput} with the optional version-metadata fields the UI reads.
+ */
+type VersionEntry = AgentOutput & {
+  version?: number;
+  comment?: string;
+  createdAt?: string;
+};
+
+/** Untrusted SSE event payload parsed from an agent stream line. */
+interface AgentSSEEvent {
+  type: "log" | "chunk" | "done" | "error";
+  text?: string;
+  msg?: string;
+  disciplineId?: string;
+  key?: string;
+  /** Heterogeneous per-branch payloads; narrowed / cast at read sites. */
+  areas?: unknown;
+  spOutput?: unknown;
+  config?: unknown;
+  rationale?: string;
+  usedLLM?: boolean;
+  cn?: string;
+  en?: string;
+}
 
 export default function ProjectDashboard({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
 
   // States
-  const [projectData, setProjectData] = useState<any>(null);
+  const [projectData, setProjectData] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeStage, setActiveStage] = useState<string>("curation"); // 'curation' | 'space_environment' | 'display_design' | 'prompt_integration' | 'export'
   const [runningStage, setRunningStage] = useState<string | null>(null);
   
   // Output editor states
-  const [curationOut, setCurationOut] = useState<any>(null);
-  const [spaceOut, setSpaceOut] = useState<any>(null);
+  const [curationOut, setCurationOut] = useState<CurationOut | null>(null);
+  const [spaceOut, setSpaceOut] = useState<Record<string, unknown> | null>(null);
   const [areaConfig, setAreaConfig] = useState<AreaSizeConfig | null>(null);
   const [savingAreaConfig, setSavingAreaConfig] = useState(false);
   const [spaceCondition, setSpaceCondition] = useState<SpaceConditionConfig | null>(null);
@@ -88,12 +158,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const [synthOut, setSynthOut] = useState<Record<string, SpSynthResult>>({});
   const [synthRunningKey, setSynthRunningKey] = useState<string | null>(null);
   const [synthStreaming, setSynthStreaming] = useState<string>("");
-  const [tasks, setTasks] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [logs, setLogs] = useState<string[]>([]);
-  
+
   // Version comparison
   const [showCompare, setShowCompare] = useState(false);
-  const [versions, setVersions] = useState<any[]>([]);
+  const [versions, setVersions] = useState<VersionEntry[]>([]);
 
   // Feedback states
   const [rating, setRating] = useState(5);
@@ -133,12 +203,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     try {
       const res = await fetch(`/api/projects/${id}`);
       if (!res.ok) throw new Error("Failed to load project details");
-      const data = await res.json();
-      
+      const data = (await res.json()) as ProjectApiResponse;
+
       setProjectData(data.project);
       setTasks(data.tasks || []);
-      const rawFiles: any[] = data.files || [];
-      setFileList(rawFiles.map((f: any) => ({
+      const rawFiles: FileAsset[] = data.files || [];
+      setFileList(rawFiles.map((f) => ({
         id: f.id,
         name: f.name,
         docTypeLabel: f.docTypeLabel,
@@ -147,25 +217,28 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         status: f.status,
         createdAt: f.createdAt,
       })));
-      
-      // Load Stage outputs
-      const cur = data.outputs.find((o: any) => o.stage === "curation");
-      const sp = data.outputs.find((o: any) => o.stage === "space_design");
-      const pr = data.outputs.find((o: any) => o.stage === "prompt_integration");
-      const spCfg           = data.outputs.find((o: any) => o.stage === "space_config");
-      const spCond          = data.outputs.find((o: any) => o.stage === "space_condition");
-      const archCond        = data.outputs.find((o: any) => o.stage === "arch_condition");
-      const exhibitItemOut  = data.outputs.find((o: any) => o.stage === "exhibit_item_config");
-      const wallDesignOut      = data.outputs.find((o: any) => o.stage === "wall_design_config");
-      const ceilingDesignOut   = data.outputs.find((o: any) => o.stage === "ceiling_design_config");
-      const lightingDesignOut    = data.outputs.find((o: any) => o.stage === "lighting_design_config");
-      const multimediaDesignOut  = data.outputs.find((o: any) => o.stage === "multimedia_design_config");
-      const globalStyleOut       = data.outputs.find((o: any) => o.stage === "global_style_desc");
-      const exhibStyleOut        = data.outputs.find((o: any) => o.stage === "exhibition_style");
-      const titleDesignOut       = data.outputs.find((o: any) => o.stage === "title_design_config");
-      const prefaceDesignOut     = data.outputs.find((o: any) => o.stage === "preface_design_config");
 
-      const curContent = cur ? cur.content : null;
+      // Load Stage outputs
+      const outputs = data.outputs ?? [];
+      const byStage = (stage: string): AgentOutput | undefined =>
+        outputs.find((o) => o.stage === stage);
+      const cur = byStage("curation");
+      const sp = byStage("space_design");
+      const pr = byStage("prompt_integration");
+      const spCfg           = byStage("space_config");
+      const spCond          = byStage("space_condition");
+      const archCond        = byStage("arch_condition");
+      const exhibitItemOut  = byStage("exhibit_item_config");
+      const wallDesignOut      = byStage("wall_design_config");
+      const ceilingDesignOut   = byStage("ceiling_design_config");
+      const lightingDesignOut    = byStage("lighting_design_config");
+      const multimediaDesignOut  = byStage("multimedia_design_config");
+      const globalStyleOut       = byStage("global_style_desc");
+      const exhibStyleOut        = byStage("exhibition_style");
+      const titleDesignOut       = byStage("title_design_config");
+      const prefaceDesignOut     = byStage("preface_design_config");
+
+      const curContent = cur ? (cur.content as CurationOut) : null;
       setCurationOut(curContent);
       if (cur) setShowConfigPanel(false);
 
@@ -176,7 +249,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       if (curUpdatedAt) setCurationUpdatedAt(curUpdatedAt);
 
       // Saved curation config (设置) — persisted independently of the generated outline
-      const cfgOut = data.outputs.find((o: any) => o.stage === "curation_config");
+      const cfgOut = byStage("curation_config");
+      const cfgContent = cfgOut?.content as CurationConfig | undefined;
 
       // Derive structural config from saved output — always update on regeneration.
       // Prefer the generated outline's structure; fall back to the saved config when
@@ -184,26 +258,26 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       if (curContent?.areas && Array.isArray(curContent.areas) && (!curationConfig || curationJustRegenerated)) {
         const areas = curContent.areas;
         setCurationConfig({
-          selectedTypes: cfgOut?.content?.selectedTypes ?? [],
+          selectedTypes: cfgContent?.selectedTypes ?? [],
           areaCount: areas.length,
-          unitCounts: areas.map((a: any) => (a.units ?? []).length),
-          subPartitionCounts: areas.map((a: any) =>
-            (a.units ?? []).map((u: any) => (u.subPartitions ?? []).length)
+          unitCounts: areas.map((a) => (a.units ?? []).length),
+          subPartitionCounts: areas.map((a) =>
+            (a.units ?? []).map((u) => (u.subPartitions ?? []).length)
           ),
         });
       } else if (cfgOut?.content && !curationConfig) {
-        setCurationConfig(cfgOut.content);
+        setCurationConfig(cfgOut.content as CurationConfig);
       }
 
       // When curation is regenerated, discard stale space output
-      setSpaceOut(curationJustRegenerated ? {} : (sp ? sp.content : {}));
-      setPromptOut(pr ? pr.content : {});
-      setSynthOut(curationJustRegenerated ? {} : (pr?.content?.subPartitions ?? {}));
+      setSpaceOut(curationJustRegenerated ? {} : (sp ? (sp.content as Record<string, unknown>) : {}));
+      setPromptOut(pr ? (pr.content as Record<string, AreaPromptOutput>) : {});
+      setSynthOut(curationJustRegenerated ? {} : ((pr?.content as { subPartitions?: Record<string, SpSynthResult> } | undefined)?.subPartitions ?? {}));
 
       // Area size config: load from DB or build default from curation + project area
       // Skip saved DB record when curation was just regenerated (IDs may have changed)
       if (spCfg?.content && !curationJustRegenerated) {
-        setAreaConfig(spCfg.content);
+        setAreaConfig(spCfg.content as AreaSizeConfig);
       } else if (curContent) {
         const totalStr = data.project.exhibitionArea ?? "0";
         const total = parseInt(String(totalStr).replace(/\D/g, "")) || 0;
@@ -212,30 +286,30 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
       // Space condition config: load from DB or build default
       if (spCond?.content && !curationJustRegenerated) {
-        setSpaceCondition(spCond.content);
+        setSpaceCondition(spCond.content as SpaceConditionConfig);
       } else if (curContent) {
         setSpaceCondition(buildDefaultSpaceConditionConfig(curContent));
       }
 
       // Arch condition config: load from DB or build default
       if (archCond?.content && !curationJustRegenerated) {
-        setArchCondition(archCond.content);
+        setArchCondition(archCond.content as ArchConditionConfig);
       } else if (curContent) {
         setArchCondition(buildDefaultArchConditionConfig(curContent));
       }
 
       // Global「整体风格细节描述」(Stage 03): dedicated output, with migration
       // fallback to the legacy curation-level styleDesc for existing projects.
-      setGlobalStyleDesc(globalStyleOut?.content?.text ?? curContent?.styleDesc ?? "");
+      setGlobalStyleDesc((globalStyleOut?.content as { text?: string } | undefined)?.text ?? curContent?.styleDesc ?? "");
 
       // Exhibition style smart-match config (Stage 03): load from DB or build default.
       // Seed museum/theme guesses from project type/theme + selected hall types + outline.
       if (exhibStyleOut?.content && !curationJustRegenerated) {
-        setExhibitionStyle(exhibStyleOut.content);
+        setExhibitionStyle(exhibStyleOut.content as ExhibitionStyleConfig);
       } else if (curContent) {
         const guessText = [
           data.project?.type, curContent?.name, curContent?.theme, data.project?.theme,
-          (cfgOut?.content?.selectedTypes ?? []).join(" "),
+          (cfgContent?.selectedTypes ?? []).join(" "),
         ].filter(Boolean).join(" ");
         const categoryGuess = guessCategoryId(guessText);
         const subtypeGuess = guessSubtypeCn(categoryGuess, guessText);
@@ -245,51 +319,51 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       // Title board design config (Stage 04): load from DB if it matches the
       // current per-level schema (sys.level with §2 depth field), else rebuild
       // defaults from curation (migrates pre-depth configs to the master table).
-      if (titleDesignOut?.content?.sys?.level?.part?.depth != null && !curationJustRegenerated) {
-        setTitleDesignConfig(titleDesignOut.content);
+      if ((titleDesignOut?.content as TitleDesignConfig | undefined)?.sys?.level?.part?.depth != null && !curationJustRegenerated) {
+        setTitleDesignConfig(titleDesignOut.content as TitleDesignConfig);
       } else if (curContent) {
         setTitleDesignConfig(buildDefaultTitleDesignConfig(curContent));
       }
 
       // Preface (序厅) design config (Stage 04): load from DB or build default.
       const prefaceMuseumText = `${data.project?.type ?? ""} ${curContent?.name ?? ""} ${curContent?.theme ?? ""} ${data.project?.theme ?? ""}`;
-      if (prefaceDesignOut?.content?.type && !curationJustRegenerated) {
-        setPrefaceDesignConfig(prefaceDesignOut.content);
+      if ((prefaceDesignOut?.content as PrefaceDesignConfig | undefined)?.type && !curationJustRegenerated) {
+        setPrefaceDesignConfig(prefaceDesignOut.content as PrefaceDesignConfig);
       } else if (curContent) {
         setPrefaceDesignConfig(buildDefaultPrefaceDesignConfig(curContent, prefaceMuseumText));
       }
 
       // Exhibit item config: load from DB or build default
       if (exhibitItemOut?.content && !curationJustRegenerated) {
-        setExhibitItemConfig(exhibitItemOut.content);
+        setExhibitItemConfig(exhibitItemOut.content as ExhibitItemConfig);
       } else if (curContent) {
         setExhibitItemConfig(buildDefaultExhibitItemConfig(curContent));
       }
 
       // Wall design config: load from DB or build default
       if (wallDesignOut?.content && !curationJustRegenerated) {
-        setWallDesignConfig(wallDesignOut.content);
+        setWallDesignConfig(wallDesignOut.content as WallDesignConfig);
       } else if (curContent) {
         setWallDesignConfig(buildDefaultWallDesignConfig(curContent));
       }
 
       // Ceiling design config: load from DB or build default
       if (ceilingDesignOut?.content && !curationJustRegenerated) {
-        setCeilingDesignConfig(ceilingDesignOut.content);
+        setCeilingDesignConfig(ceilingDesignOut.content as CeilingDesignConfig);
       } else if (curContent) {
         setCeilingDesignConfig(buildDefaultCeilingDesignConfig(curContent));
       }
 
       // Lighting design config: load from DB or build default
       if (lightingDesignOut?.content && !curationJustRegenerated) {
-        setLightingDesignConfig(lightingDesignOut.content);
+        setLightingDesignConfig(lightingDesignOut.content as LightingDesignConfig);
       } else if (curContent) {
         setLightingDesignConfig(buildDefaultLightingDesignConfig(curContent));
       }
 
       // Multimedia design config: load from DB or build default
       if (multimediaDesignOut?.content && !curationJustRegenerated) {
-        setMultimediaDesignConfig(multimediaDesignOut.content);
+        setMultimediaDesignConfig(multimediaDesignOut.content as MultimediaDesignConfig);
       } else if (curContent) {
         setMultimediaDesignConfig(buildDefaultMultimediaDesignConfig(curContent));
       }
@@ -378,7 +452,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           const data = line.slice(6).trim();
           if (!data) continue;
 
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(data); } catch { continue; }
 
           if (event.type === "log") {
@@ -397,8 +471,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
       setShowConfigPanel(false);
       await fetchProjectData();
-    } catch (err: any) {
-      setLogs((prev) => [...prev, `任务运行失败: ${err.message}`]);
+    } catch (err: unknown) {
+      setLogs((prev) => [...prev, `任务运行失败: ${errorMessage(err)}`]);
     } finally {
       setRunningStage(null);
     }
@@ -445,12 +519,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log")   setLogs(p => [...p, event.text]);
           else if (event.type === "chunk") setStreamingText(p => p + event.text);
           else if (event.type === "done") {
-            setSpaceOut((p: Record<string, any>) => ({ ...p, [event.disciplineId]: event.areas }));
+            setSpaceOut((p) => ({ ...p, [event.disciplineId as string]: event.areas }));
             setLogs(p => [...p, `[${disciplineId}] 完成！`]);
           } else if (event.type === "error") {
             setLogs(p => [...p, `[${disciplineId}] 失败: ${event.msg}`]);
@@ -458,8 +532,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           }
         }
       }
-    } catch (err: any) {
-      setLogs(p => [...p, `[${disciplineId}] 错误: ${err.message}`]);
+    } catch (err: unknown) {
+      setLogs(p => [...p, `[${disciplineId}] 错误: ${errorMessage(err)}`]);
     } finally {
       setRunningDiscipline(null);
     }
@@ -508,12 +582,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log") setLogs(p => [...p, event.text]);
           else if (event.type === "chunk") setSynthStreaming(p => p + event.text);
           else if (event.type === "done") {
-            setSynthOut(p => ({ ...p, [event.key]: event.spOutput }));
+            setSynthOut(p => ({ ...p, [event.key as string]: event.spOutput as SpSynthResult }));
             setLogs(p => [...p, `[${key}] 合成完成`]);
           } else if (event.type === "error") {
             setLogs(p => [...p, `[${key}] 失败: ${event.msg}`]);
@@ -531,7 +605,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   };
 
   const handleSynthAll = async (cameraAngle: CameraAngleId, resolution: ResolutionId, aspectRatio: string) => {
-    const areas: any[] = curationOut?.areas ?? [];
+    const areas: CurationArea[] = curationOut?.areas ?? [];
     for (const a of areas) {
       for (const u of (a.units ?? [])) {
         for (const sp of effectiveSubPartitions(u)) {
@@ -718,12 +792,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log") setLogs(p => [...p, event.text]);
           else if (event.type === "done") {
             setPrefaceAdviseRationale(event.rationale || "");
-            await handleSavePrefaceDesign(event.config);
+            await handleSavePrefaceDesign(event.config as PrefaceDesignConfig);
             setLogs(p => [...p, `[序厅] 智能建议已应用${event.usedLLM ? "" : "（规则默认）"}`]);
           } else if (event.type === "error") {
             setLogs(p => [...p, `[序厅] 建议失败: ${event.msg}`]);
@@ -772,7 +846,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log") setLogs(p => [...p, event.text]);
           else if (event.type === "chunk") setPrefaceOptimizeStreaming(p => p + event.text);
@@ -828,12 +902,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log") setLogs(p => [...p, event.text]);
           else if (event.type === "chunk") setTitleOptimizeStreaming(p => p + event.text);
           else if (event.type === "done") {
-            setTitleOptimizeResult(p => ({ ...p, [event.key]: { cn: event.cn, en: event.en } }));
+            setTitleOptimizeResult(p => ({ ...p, [event.key as string]: { cn: event.cn, en: event.en } }));
             setLogs(p => [...p, `[标题板] 优化完成`]);
           } else if (event.type === "error") {
             setLogs(p => [...p, `[标题板] 失败: ${event.msg}`]);
@@ -881,12 +955,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log") setLogs(p => [...p, event.text]);
           else if (event.type === "done") {
             setTitleAdviseRationale(event.rationale || "");
-            await handleSaveTitleDesign(event.config);
+            await handleSaveTitleDesign(event.config as TitleDesignConfig);
             setLogs(p => [...p, `[标题板] 智能建议已应用${event.usedLLM ? "" : "（规则默认）"}`]);
           } else if (event.type === "error") {
             setLogs(p => [...p, `[标题板] 建议失败: ${event.msg}`]);
@@ -902,7 +976,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     }
   };
 
-  const handleSaveDisciplineOutput = async (disciplineId: string, areas: Record<string, any>) => {
+  const handleSaveDisciplineOutput = async (disciplineId: string, areas: Record<string, unknown>) => {
     setSavingDisciplineOutput(true);
     try {
       const updated = { ...spaceOut, [disciplineId]: areas };
@@ -965,10 +1039,10 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
   // AI 智能匹配（04 展示设计各子 Agent 通用）：综合前序输出 + 上传资料，
   // 自动填充各子分区配置参数供用户复核 / 微调。
-  const runAutoMatch = async (
+  const runAutoMatch = async <T,>(
     disciplineId: string,
     materials: unknown[],
-    applyConfig: (config: any) => void
+    applyConfig: (config: T) => void
   ) => {
     if (!runParams?.apiKey) {
       setLogs(p => [...p, `[${disciplineId}·AI匹配] 未配置模型 API Key，无法匹配`]);
@@ -1008,11 +1082,11 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         buffer = lines.pop() ?? "";
         for (const line of lines) {
           if (!line.startsWith("data: ")) continue;
-          let event: any;
+          let event: StreamEvent;
           try { event = JSON.parse(line.slice(6)); } catch { continue; }
           if (event.type === "log") setLogs(p => [...p, event.text]);
           else if (event.type === "done") {
-            applyConfig(event.config);
+            applyConfig(event.config as T);
             setLogs(p => [...p, `[${disciplineId}·AI匹配] 已生成配置，请复核后保存。`]);
           } else if (event.type === "error") {
             setLogs(p => [...p, `[${disciplineId}·AI匹配] 失败: ${event.msg}`]);
@@ -1020,8 +1094,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           }
         }
       }
-    } catch (err: any) {
-      setLogs(p => [...p, `[${disciplineId}·AI匹配] 错误: ${err.message}`]);
+    } catch (err: unknown) {
+      setLogs(p => [...p, `[${disciplineId}·AI匹配] 错误: ${errorMessage(err)}`]);
     } finally {
       setMatchingDiscipline(null);
     }
@@ -1137,9 +1211,9 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const fetchVersions = async () => {
     try {
       const res = await fetch(`/api/projects/${id}`);
-      const data = await res.json();
+      const data = await res.json() as { outputs: AgentOutput[] };
       const backendStage = backendStageFor(activeStage);
-      setVersions(data.outputs.filter((o: any) => o.stage === backendStage) || []);
+      setVersions(data.outputs.filter((o) => o.stage === backendStage) || []);
       setShowCompare(true);
     } catch (e) {
       console.error(e);
@@ -1403,7 +1477,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                           <div className="flex flex-col gap-3">
                             <h4 className="text-sm font-bold text-white uppercase tracking-wider">展示大纲及分区列表</h4>
                             <div className="flex flex-col gap-3.5">
-                              {curationOut.content_outline.map((area: any, idx: number) => (
+                              {curationOut.content_outline.map((area, idx: number) => (
                                 <div key={area.area_id} className="p-4 rounded-lg bg-white/2 border border-white/5 flex flex-col gap-3">
                                   <div className="flex items-center justify-between">
                                     <span className="text-sm font-bold text-primary">展区 {idx + 1}: {area.area_title}</span>
@@ -1412,7 +1486,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                                   <p className="text-sm text-gray-300 bg-black/20 p-2.5 rounded border border-white/5 leading-relaxed">{area.area_content}</p>
                                   {area.units && (
                                     <div className="pl-4 border-l-2 border-primary/20 flex flex-col gap-2 mt-1">
-                                      {area.units.map((unit: any, uIdx: number) => (
+                                      {area.units.map((unit, uIdx: number) => (
                                         <div key={uIdx} className="text-sm">
                                           <span className="font-semibold text-gray-300">{unit.title}</span>
                                           <span className="text-[11px] text-gray-500 ml-2">子分区: {unit.sub_partitions?.join(", ")}</span>
@@ -1467,7 +1541,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
             {activeStage === "display_style" && (
               <div className="flex flex-col gap-4">
                 <DisplayStylePanel
-                  curationData={curationOut}
+                  curationData={curationOut as unknown as CurationOutlineData | null}
                   exhibitionStyle={exhibitionStyle}
                   savingExhibitionStyle={savingExhibitionStyle}
                   onExhibitionStyleChange={setExhibitionStyle}
@@ -1575,7 +1649,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
               <PromptIntegrationPanel
                 projectId={id}
                 curationData={curationOut}
-                spaceOut={spaceOut ?? {}}
+                spaceOut={(spaceOut ?? {}) as SpaceOut}
                 archCondition={archCondition}
                 areaConfig={areaConfig}
                 museumType={projectData?.type ?? "博物馆展厅"}

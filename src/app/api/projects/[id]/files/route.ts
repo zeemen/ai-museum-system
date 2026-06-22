@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, FileAsset } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
+
+interface FileUploadBody {
+  name?: string;
+  size?: number;
+  docTypeLabel?: string;
+  url?: string;
+  type?: string;
+}
 
 export async function POST(
   req: NextRequest,
@@ -10,7 +19,7 @@ export async function POST(
     const project = db.getProject(id);
     if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
-    const body = await req.json();
+    const body = (await req.json()) as FileUploadBody;
     const { name, size, docTypeLabel, url, type } = body;
 
     const file: FileAsset = {
@@ -36,8 +45,8 @@ export async function POST(
     }
 
     return NextResponse.json(file);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
@@ -74,7 +83,7 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
 
 export async function GET(
   req: NextRequest,
@@ -27,8 +28,8 @@ export async function GET(
       feedbacks,
       exports
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
@@ -42,23 +43,23 @@ export async function PATCH(
     if (!project) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
-    const body = await req.json();
+    const body = (await req.json()) as Record<string, unknown>;
     const EDITABLE_FIELDS = [
       "name", "type", "theme", "scale", "style", "restrictions",
       "client", "location", "budget", "deadline", "targetAudience", "purpose",
       "sourceDocTypes", "exhibitionArea", "tempArea", "functionalArea",
     ] as const;
-    const updates: Partial<typeof project> = {};
+    const updates: Record<string, unknown> = {};
     for (const field of EDITABLE_FIELDS) {
       if (field in body) {
-        (updates as any)[field] = body[field];
+        updates[field] = body[field];
       }
     }
     const updated = { ...project, ...updates };
     db.saveProject(updated);
     return NextResponse.json(updated);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
@@ -73,7 +74,7 @@ export async function DELETE(
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
     return NextResponse.json({ success: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

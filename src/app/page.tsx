@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FolderOpen, Plus, Settings, Layers, Trash2, Loader2, Building2, Sparkles, Coins } from "lucide-react";
 import UserHeader from "@/components/UserHeader";
+import type { Project } from "@/lib/db";
 
 export default function Workbench() {
   const router = useRouter();
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 

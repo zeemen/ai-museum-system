@@ -6,6 +6,8 @@ import type { SpaceConditionConfig } from "./spaceConditionOptions";
 import type { ArchConditionConfig } from "./archConditionOptions";
 import type { StyleDescConfig } from "./styleDescTypes";
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
+import { errorMessage } from "./errors";
+import type { CurationData } from "./curationTypes";
 import {
   type MatchGroup, type UploadedMaterial,
   formatMaterialsForPrompt, optionLibraryText, buildMatchSkeleton, buildUnitMatchSkeleton, sanitizeMatchNode,
@@ -22,10 +24,17 @@ import { CEILING_GROUPS, buildDefaultCeilingDesignConfig } from "./ceilingDesign
 // 单元整体）自动匹配菜单库配置参数，供用户复核 / 微调。
 
 // 各子 Agent 配置结构：areas → units →（子分区级）subPartitions / （单元级）字段本身。
-// 节点字段各异且粒度不一，故内层用 any 以兼容全部具体 Config 类型。
+// 节点字段各异且粒度不一（单元级学科 unit 值即为配置本身，子分区级 unit 值含
+// subPartitions 子表），故内层用 unknown 以兼容全部具体 Config 类型，写入时按粒度收窄。
 interface DesignConfig {
-  areas: Record<string, { units: Record<string, any> }>;
+  areas: Record<string, { units: Record<string, unknown> }>;
   materials?: UploadedMaterial[];
+}
+
+// 子分区级 unit 节点形状（写入子分区匹配结果时使用）。
+type MatchValues = Record<string, string[] | string>;
+interface SubPartitionUnitNode {
+  subPartitions: Record<string, MatchValues>;
 }
 
 // 匹配粒度：默认按子分区；顶部设计等「只划分到单元」的学科按单元。
@@ -36,7 +45,7 @@ interface MatchDescriptor {
   logLabel: string;      // 日志前缀（如「展品展项」）
   materialsLabel: string; // 上传资料类别（如「展品展项清单」）
   groups: MatchGroup[];
-  buildDefaultConfig: (curationData: any) => DesignConfig;
+  buildDefaultConfig: (curationData: CurationData) => DesignConfig;
   granularity?: MatchGranularity; // 缺省 = subpartition
   guidance?: string;     // 该学科专属设计准则，追加到系统提示词（仅本学科生效，不污染其它学科）
 }
@@ -99,7 +108,7 @@ async function runDesignAutoMatch(
   if (!project) throw new Error("Project not found");
   const curationOutput = db.getOutput(projectId, "curation");
   if (!curationOutput?.content) throw new Error("策划大纲尚未生成，请先完成 Stage 01");
-  const curationData = curationOutput.content;
+  const curationData = curationOutput.content as CurationData;
 
   const emit = (type: "log" | "chunk", text: string) => onStream?.({ type, text });
   emit("log", `[${descriptor.logLabel}·AI匹配] 启动，综合布展大纲 / 空间条件 / 风格设定 / 上传资料...`);
@@ -175,12 +184,20 @@ ${skeleton}`;
     if (first >= 0 && last > first) jsonStr = jsonStr.slice(first, last + 1);
   }
 
-  let parsed: any;
+  // LLM 返回的匹配 JSON（结构未受信任）：areas → units → (subPartitions →) 原始匹配节点。
+  interface ParsedUnitNode {
+    subPartitions?: Record<string, Record<string, unknown>>;
+    [field: string]: unknown;
+  }
+  interface ParsedMatch {
+    areas?: Record<string, { units?: Record<string, ParsedUnitNode> }>;
+  }
+  let parsed: ParsedMatch;
   try {
     parsed = JSON.parse(jsonStr);
     emit("log", `[${descriptor.logLabel}·AI匹配] ✅ 解析成功，正在校验选项...`);
-  } catch (e: any) {
-    throw new Error(`AI 匹配结果解析失败：${e.message}`);
+  } catch (e: unknown) {
+    throw new Error(`AI 匹配结果解析失败：${errorMessage(e)}`);
   }
 
   // 以默认骨架为基底，逐节点写入经校验的选择（保证结构完整、id 合法）。
@@ -198,7 +215,7 @@ ${skeleton}`;
       for (const sp of effectiveSubPartitions(unit)) {
         const raw = parsed?.areas?.[area.id]?.units?.[unit.id]?.subPartitions?.[sp.id];
         if (raw) {
-          config.areas[area.id].units[unit.id].subPartitions[sp.id] =
+          (config.areas[area.id].units[unit.id] as SubPartitionUnitNode).subPartitions[sp.id] =
             sanitizeMatchNode(raw, descriptor.groups);
         }
       }

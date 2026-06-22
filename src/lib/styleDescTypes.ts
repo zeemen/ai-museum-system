@@ -1,5 +1,6 @@
 // Client-safe — no server imports
 import { STYLE_PRESETS } from "./stylePresets";
+import type { CurationData } from "./curationTypes";
 
 export interface NodeStyleDesc {
   presetIds: string[];
@@ -20,7 +21,7 @@ export interface StyleDescConfig {
   areas: Record<string, AreaStyleDescNode>;
 }
 
-export function buildDefaultStyleDescConfig(curationData: any): StyleDescConfig {
+export function buildDefaultStyleDescConfig(curationData: CurationData): StyleDescConfig {
   const areas: Record<string, AreaStyleDescNode> = {};
   for (const area of (curationData?.areas ?? [])) {
     const units: Record<string, UnitStyleDescNode> = {};

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { errorMessage } from "@/lib/errors";
 
 const SEED_ADMIN_USERNAME = "admin";
 const SEED_ADMIN_PASSWORD = "admin123";
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest) {
       role: user.role,
       displayName: user.displayName,
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

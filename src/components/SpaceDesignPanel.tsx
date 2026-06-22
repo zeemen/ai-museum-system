@@ -18,6 +18,7 @@ import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
 import NodeOutlineRef from "@/components/NodeOutlineRef";
+import type { CurationData, CurationArea, CurationUnit, CurationSubPartition } from "@/lib/curationTypes";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -35,8 +36,8 @@ interface DisciplineOverride {
 
 interface SpaceDesignPanelProps {
   projectId: string;
-  curationData: any;               // full CurationOutlineData
-  spaceOut: Record<string, any>;   // { master_design: {area-1: {...}}, ... }
+  curationData: CurationData | null;          // full CurationOutlineData
+  spaceOut: Record<string, unknown> | null;   // { master_design: {area-1: {...}}, ... }
   defaultRunParams: RunParams | null;
   runningDiscipline: string | null;
   streamingText: string;
@@ -91,7 +92,7 @@ const DISCIPLINE_RING: Record<string, string> = {
 
 // ─── Sub-component: hierarchical output tree ─────────────────────────────────
 
-function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaOutput>; curationAreas: any[] }) {
+function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaOutput>; curationAreas: CurationArea[] }) {
   const [openAreas, setOpenAreas]  = useState<Record<string, boolean>>({});
   const [openUnits, setOpenUnits]  = useState<Record<string, boolean>>({});
 
@@ -100,7 +101,7 @@ function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaO
 
   return (
     <div className="flex flex-col gap-2">
-      {curationAreas.map((area: any) => {
+      {curationAreas.map((area: CurationArea) => {
         const areaOut = areas[area.id];
         const areaOpen = !!openAreas[area.id];
         return (
@@ -132,7 +133,7 @@ function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaO
                 )}
 
                 {/* Units */}
-                {(area.units ?? []).map((unit: any) => {
+                {(area.units ?? []).map((unit: CurationUnit) => {
                   const unitOut  = areaOut?.units?.[unit.id];
                   const unitOpen = !!openUnits[unit.id];
                   return (
@@ -159,7 +160,7 @@ function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaO
                             </p>
                           )}
                           {/* Sub-partitions */}
-                          {(unit.subPartitions ?? []).map((sp: any) => {
+                          {(unit.subPartitions ?? []).map((sp: CurationSubPartition) => {
                             const spOut = unitOut?.subPartitions?.[sp.id];
                             return (
                               <div key={sp.id} className="pl-3 border-l border-white/8 flex flex-col gap-1">
@@ -231,7 +232,7 @@ export default function SpaceDesignPanel({
   const [showOverride, setShowOverride]          = useState<Record<string, boolean>>({});
   const [showKey, setShowKey]                    = useState<Record<string, boolean>>({});
 
-  const curationAreas: any[] = curationData?.areas ?? [];
+  const curationAreas: CurationArea[] = curationData?.areas ?? [];
   const discipline = DISPLAY_DISCIPLINES.find(d => d.id === activeDiscipline)!;
   const colorCls   = DISCIPLINE_COLORS[discipline.color];
   const ringCls    = DISCIPLINE_RING[discipline.color];
@@ -253,11 +254,11 @@ export default function SpaceDesignPanel({
 
   const disciplineStatus = (id: string) => {
     if (runningDiscipline === id) return "running";
-    if (spaceOut[id])             return "done";
+    if (spaceOut?.[id])           return "done";
     return "idle";
   };
 
-  const allDone = DISPLAY_DISCIPLINES.every(d => !!spaceOut[d.id]);
+  const allDone = DISPLAY_DISCIPLINES.every(d => !!spaceOut?.[d.id]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -413,11 +414,11 @@ export default function SpaceDesignPanel({
                 >
                   {runningDiscipline === activeDiscipline
                     ? <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    : spaceOut[activeDiscipline]
+                    : spaceOut?.[activeDiscipline]
                       ? <RefreshCw className="h-3.5 w-3.5" />
                       : <Play className="h-3.5 w-3.5" />
                   }
-                  {spaceOut[activeDiscipline] ? "重新生成" : "运行此项"}
+                  {spaceOut?.[activeDiscipline] ? "重新生成" : "运行此项"}
                 </button>
               </div>
             </div>
@@ -492,8 +493,8 @@ export default function SpaceDesignPanel({
             )}
 
             {/* Output area — read-only tree per discipline */}
-            {spaceOut[activeDiscipline] ? (
-              <OutputTree areas={spaceOut[activeDiscipline]} curationAreas={curationAreas} />
+            {spaceOut?.[activeDiscipline] ? (
+              <OutputTree areas={spaceOut[activeDiscipline] as Record<string, SpaceAreaOutput>} curationAreas={curationAreas} />
             ) : runningDiscipline !== activeDiscipline ? (
               <div className="py-8 text-center text-[12px] opacity-50">
                 该子Agent尚未运行，点击「运行此项」或「运行全部」开始生成。

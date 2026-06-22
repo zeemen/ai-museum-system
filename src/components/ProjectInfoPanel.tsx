@@ -128,7 +128,7 @@ export default function ProjectInfoPanel({ project, onSave }: ProjectInfoPanelPr
 
       {!collapsed && <div className="flex flex-col gap-3 text-sm">
         {FIELD_DEFS.map(({ key, label, multiline, placeholder }) => {
-          const value = (project as any)[key] ?? "";
+          const value = project[key] ?? "";
           const draftValue = draft[key] ?? "";
 
           return (

@@ -8,9 +8,10 @@ import {
   emptyAreaCondition,
 } from "@/lib/spaceConditionOptions";
 import { getAreaLabel } from "@/lib/curationLabels";
+import type { CurationData, CurationArea } from "@/lib/curationTypes";
 
 interface SpaceConditionPanelProps {
-  curationData: any;
+  curationData: CurationData | null;
   config: SpaceConditionConfig;
   onChange: (config: SpaceConditionConfig) => void;
   onSave: (config: SpaceConditionConfig) => Promise<void>;
@@ -121,7 +122,7 @@ export default function SpaceConditionPanel({
   const [collapsed, setCollapsed]   = useState(false);
   const [openAreas, setOpenAreas]   = useState<Record<string, boolean>>({});
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
 
   const updateCondition = (areaId: string, field: keyof AreaConditionState, ids: string[]) => {
     const prev = config.areas[areaId] ?? emptyAreaCondition();
@@ -162,7 +163,7 @@ export default function SpaceConditionPanel({
 
           {/* Area list */}
           <div className="flex flex-col gap-2">
-            {areas.map((area: any, aIdx: number) => {
+            {areas.map((area: CurationArea, aIdx: number) => {
               const cond = config.areas[area.id] ?? emptyAreaCondition();
               const areaSelected = cond.c1.length + (cond.c2?.length ?? 0);
               const isOpen = !!openAreas[area.id];

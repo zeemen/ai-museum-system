@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
+import { errorMessage } from "@/lib/errors";
 
 export async function GET() {
   try {
@@ -21,8 +22,8 @@ export async function GET() {
     }));
 
     return NextResponse.json(users);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }
 
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
       displayName: newUser.displayName,
       createdAt: newUser.createdAt,
     }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 // Client-safe — no server imports
+import type { CurationUnit, CurationSubPartition } from "./curationTypes";
 //
 // 「单一子分区视同单元」规则：
 //  · 单元未再细分（subPartitions 为空）→ 单元自身视作唯一子分区，其 id 等于单元 id。
@@ -17,8 +18,8 @@ export interface EffectiveSubPartition {
   isUnitWhole: boolean; // true 表示该「子分区」实为单元整体（单元未细分，或仅有单一子分区）
 }
 
-export function effectiveSubPartitions(unit: any): EffectiveSubPartition[] {
-  const sps: any[] = unit?.subPartitions ?? [];
+export function effectiveSubPartitions(unit: CurationUnit): EffectiveSubPartition[] {
+  const sps: CurationSubPartition[] = unit?.subPartitions ?? [];
 
   // 仅有 1 个子分区：视同单元整体，但沿用该子分区自身 id / 内容（保持配置 key 不变）。
   if (sps.length === 1) {

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, Project } from "@/lib/db";
+import { errorMessage } from "@/lib/errors";
 
 // Pre-defined expert mock data area structures for auto-generating zones
 const DEFAULT_AREAS: { [key: string]: Array<{ title: string; theme: string; content: string }> } = {
@@ -30,14 +31,24 @@ export async function GET(req: NextRequest) {
   try {
     const list = db.getProjects();
     return NextResponse.json(list);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
+}
+
+interface CreateProjectBody {
+  name?: string;
+  scale?: string;
+  restrictions?: string;
+  exhibitionArea?: string;
+  tempArea?: string;
+  functionalArea?: string;
+  budget?: string;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const body = (await req.json()) as CreateProjectBody;
     const { name, scale, restrictions, exhibitionArea, tempArea, functionalArea, budget } = body;
 
     if (!name) {
@@ -45,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Generic placeholder areas — will be replaced when curation agent runs
-    const areas: any[] = [
+    const areas: Project["areas"] = [
       { id: "area_1", title: "序厅", theme: "空间序言与世界观定位", content: "待策划大纲生成后填充。" },
       { id: "area_2", title: "第一展区", theme: "展示大纲 1", content: "待策划大纲生成后填充。" },
       { id: "area_3", title: "第二展区", theme: "展示大纲 2", content: "待策划大纲生成后填充。" },
@@ -85,7 +96,7 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(newProject);
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }
 }

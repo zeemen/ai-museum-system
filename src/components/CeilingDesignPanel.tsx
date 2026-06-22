@@ -8,9 +8,10 @@ import {
   findCeilingOption, recommendCeilingIds, ceilingHeightTier,
   countCeilingSelections,
 } from "@/lib/ceilingDesignOptions";
+import type { CurationData, CurationArea, CurationUnit } from "@/lib/curationTypes";
 
 interface CeilingDesignPanelProps {
-  curationData: any;
+  curationData: CurationData;
   config: CeilingDesignConfig;
   archCondition?: { areas?: Record<string, { ceilingH?: number }> } | null;
   onChange: (config: CeilingDesignConfig) => void;
@@ -151,7 +152,7 @@ export default function CeilingDesignPanel({
   const [openUnits, setOpenUnits] = useState<Record<string, boolean>>({});
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const areas: any[] = curationData?.areas ?? [];
+  const areas: CurationArea[] = curationData?.areas ?? [];
   const totalSelected = countCeilingSelections(config);
   const materials = config.materials ?? [];
 
@@ -291,12 +292,12 @@ export default function CeilingDesignPanel({
             )}
           </div>
 
-          {areas.map((area: any) => {
+          {areas.map((area: CurationArea) => {
             const isAreaOpen = !!openAreas[area.id];
             const recommended = recommendedForArea(area.id);
             const tier = ceilingHeightTier(archCondition?.areas?.[area.id]?.ceilingH ?? 400);
             const tierLabel = { low: "<3m", mid: "3-4.5m", high: "4.5-6m", xhigh: ">6m" }[tier];
-            const areaCount = (area.units ?? []).reduce((sum: number, unit: any) =>
+            const areaCount = (area.units ?? []).reduce((sum: number, unit: CurationUnit) =>
               sum + (unitState(area.id, unit.id).ceil?.length ?? 0), 0);
 
             return (
@@ -316,7 +317,7 @@ export default function CeilingDesignPanel({
 
                 {isAreaOpen && (
                   <div className="px-3 pb-3 pt-2 border-t border-white/5 flex flex-col gap-2">
-                    {(area.units ?? []).map((unit: any) => {
+                    {(area.units ?? []).map((unit: CurationUnit) => {
                       const isUnitOpen = !!openUnits[unit.id];
                       const st = unitState(area.id, unit.id);
                       const label = unitLabel(area.id, unit.id);

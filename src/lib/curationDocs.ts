@@ -4,6 +4,7 @@
 //  - 布展大纲（layout）： 每个展区/单元/子分区的「布展设计」(content)，一一对应
 import { db } from "./db";
 import { Document, Packer, Paragraph, TextRun, HeadingLevel } from "docx";
+import type { CurationData } from "./curationTypes";
 
 export type CurationDocKind = "curation" | "content" | "layout";
 
@@ -29,7 +30,7 @@ function bodyParagraphs(text: string): Paragraph[] {
   return blocks.map((b) => new Paragraph({ text: b, spacing: { after: 160 } }));
 }
 
-function buildCurationDoc(data: any, projectName: string): Paragraph[] {
+function buildCurationDoc(data: CurationData | null | undefined, projectName: string): Paragraph[] {
   const children = coverParagraphs(data?.name ?? projectName, data?.theme ?? "", data?.positioning ?? "", "策展大纲");
   children.push(new Paragraph({ text: "策展总纲", heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 160 } }));
   children.push(...bodyParagraphs(data?.curationOutline ?? ""));
@@ -37,11 +38,11 @@ function buildCurationDoc(data: any, projectName: string): Paragraph[] {
 }
 
 // Walk 展区/单元/子分区 and emit a heading + the chosen text field per node.
-function buildTreeDoc(data: any, projectName: string, kind: "content" | "layout"): Paragraph[] {
+function buildTreeDoc(data: CurationData | null | undefined, projectName: string, kind: "content" | "layout"): Paragraph[] {
   const field = kind === "content" ? "contentOutline" : "content";
   const children = coverParagraphs(data?.name ?? projectName, data?.theme ?? "", data?.positioning ?? "", DOC_TITLES[kind]);
 
-  const areas: any[] = data?.areas ?? [];
+  const areas = data?.areas ?? [];
   for (const area of areas) {
     children.push(new Paragraph({ text: `展区：${area.title ?? ""}`, heading: HeadingLevel.HEADING_1, spacing: { before: 300, after: 120 } }));
     children.push(...bodyParagraphs(area?.[field] ?? ""));
@@ -70,7 +71,7 @@ function buildTreeDoc(data: any, projectName: string, kind: "content" | "layout"
 export async function generateCurationDoc(projectId: string, kind: CurationDocKind): Promise<Buffer> {
   const project = db.getProject(projectId);
   if (!project) throw new Error("Project not found");
-  const data = db.getOutput(projectId, "curation")?.content;
+  const data = db.getOutput(projectId, "curation")?.content as CurationData | undefined;
   if (!data) throw new Error("策划大纲尚未生成，请先在 01 策展大纲版块生成。");
 
   const children = kind === "curation"

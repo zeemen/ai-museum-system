@@ -18,10 +18,8 @@ export const DOC_CATEGORIES: DocCategory[] = [
     color: "blue",
     docs: [
       { id: "owner_brief",       label: "项目基本情况书" },
-      { id: "owner_tender",      label: "招标文件" },
       { id: "owner_task",        label: "设计任务书" },
       { id: "owner_reference",   label: "客户提供参考资料" },
-      { id: "owner_requirement", label: "甲方意见与要求说明" },
     ],
   },
   {
@@ -32,10 +30,7 @@ export const DOC_CATEGORIES: DocCategory[] = [
       { id: "res_outline",  label: "现有内容大纲" },
       { id: "res_unit",     label: "展区、单元资料" },
       { id: "res_case",     label: "同类展馆参考案例" },
-      { id: "res_industry", label: "行业背景研究报告" },
       { id: "res_culture",  label: "城市/地方文化研究资料" },
-      { id: "res_audience", label: "目标受众调研分析" },
-      { id: "res_compete",  label: "竞品/竞争项目分析" },
       { id: "res_archive",  label: "历史资料与图像档案" },
       { id: "res_website",  label: "网站链接", inputType: "url" },
     ],

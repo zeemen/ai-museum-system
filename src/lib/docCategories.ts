@@ -35,6 +35,8 @@ export const DOC_CATEGORIES: DocCategory[] = [
       { id: "res_audience", label: "目标受众调研分析" },
       { id: "res_compete",  label: "竞品/竞争项目分析" },
       { id: "res_archive",  label: "历史资料与图像档案" },
+      { id: "res_outline",  label: "现有内容大纲" },
+      { id: "res_unit",     label: "部分或单元资料" },
       { id: "res_website",  label: "网站链接", inputType: "url" },
     ],
   },

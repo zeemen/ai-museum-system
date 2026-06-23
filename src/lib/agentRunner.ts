@@ -72,7 +72,7 @@ function buildCurationPrompt(params: CurationParams, project?: Project, files?: 
       .map((f) => `〔${f.name}〕\n${f.parsedText!.trim()}`)
       .join("\n\n");
   const outlineFromFiles = pickByLabel("现有内容大纲");
-  const unitMaterial = pickByLabel("部分或单元资料");
+  const unitMaterial = pickByLabel("单元资料");  // 匹配「展区、单元资料」
 
   // 现有内容大纲：策划面板手填/上传的 existingOutline + 资料中心「现有内容大纲」文件，合并后驱动整合优化模式。
   const effectiveOutline = [existingOutline?.trim(), outlineFromFiles].filter(Boolean).join("\n\n");

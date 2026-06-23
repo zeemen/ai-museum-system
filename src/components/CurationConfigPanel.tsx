@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { VENUES, themeOptionsFor } from "@/lib/venueTypes";
+import { getAreaLabel } from "@/lib/curationLabels";
 
 export interface CurationConfig {
   selectedVenues: string[];    // 大类（多选）
@@ -505,11 +506,7 @@ export default function CurationConfigPanel({
         {/* Per-area cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {Array.from({ length: areaCount }, (_, areaIdx) => {
-            const chNum = CH_NUMS[areaIdx + 1] ?? String(areaIdx + 1);
-            let areaLabel: string;
-            if (areaIdx === 0) areaLabel = "第一部分（序厅）";
-            else if (areaIdx === areaCount - 1) areaLabel = `第${chNum}部分（尾厅）`;
-            else areaLabel = `第${chNum}部分`;
+            const areaLabel = getAreaLabel(areaIdx, areaCount);
 
             const unitN = unitCounts[areaIdx] ?? 2;
             const spArr = subPartitionCounts[areaIdx] ?? [];

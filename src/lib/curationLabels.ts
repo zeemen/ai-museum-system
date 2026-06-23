@@ -10,11 +10,12 @@ const CH_NUMS = [
 
 export const getChNum = (n: number): string => CH_NUMS[n] ?? String(n);
 
-// 部分编号：首个为「序厅」，末个为「第N部分（尾厅）」，其余为「第N部分」
+// 部分编号：首个为「序厅」，末个为「尾厅」，中间从「第一部分」起顺序编号
+// 例（共5项）：序厅、第一部分、第二部分、第三部分、尾厅
 export const getAreaLabel = (idx: number, total: number): string => {
   if (idx === 0) return "序厅";
-  if (idx === total - 1) return `第${getChNum(idx + 1)}部分（尾厅）`;
-  return `第${getChNum(idx + 1)}部分`;
+  if (idx === total - 1) return "尾厅";
+  return `第${getChNum(idx)}部分`;
 };
 
 // 单元编号：第N单元

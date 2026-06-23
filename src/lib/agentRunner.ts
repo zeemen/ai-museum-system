@@ -1,6 +1,11 @@
 import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
 import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
+import { Agent, setGlobalDispatcher } from "undici";
+
+// LLM 调用可能长时间生成（大上下文/推理型模型）。关闭 undici 默认 300s 的
+// header/body 超时，避免慢生成被误判为连接 "terminated"；仅保留连接建立超时。
+setGlobalDispatcher(new Agent({ headersTimeout: 0, bodyTimeout: 0, connect: { timeout: 30_000 } }));
 
 export interface CurationParams {
   hallTypes: string[];        // 大类

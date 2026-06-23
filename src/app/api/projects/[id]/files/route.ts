@@ -8,6 +8,7 @@ interface FileUploadBody {
   docTypeLabel?: string;
   url?: string;
   type?: string;
+  parsedText?: string;
 }
 
 export async function POST(
@@ -20,7 +21,7 @@ export async function POST(
     if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
 
     const body = (await req.json()) as FileUploadBody;
-    const { name, size, docTypeLabel, url, type } = body;
+    const { name, size, docTypeLabel, url, type, parsedText } = body;
 
     const file: FileAsset = {
       id: `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -31,6 +32,7 @@ export async function POST(
       size: size ?? 0,
       docTypeLabel: docTypeLabel ?? undefined,
       url: url ?? undefined,
+      parsedText: parsedText && parsedText.trim() ? parsedText : undefined,
       status: "success",
       createdAt: new Date().toISOString(),
     };

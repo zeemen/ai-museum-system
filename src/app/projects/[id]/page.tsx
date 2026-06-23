@@ -622,8 +622,24 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   };
 
   const handleFileUpload = async (file: File, docTypeLabel: string) => {
+    const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+    if (file.size > MAX_UPLOAD_BYTES) {
+      alert(`文件过大（最大 10MB，当前 ${(file.size / 1024 / 1024).toFixed(1)}MB）。请压缩后重试。`);
+      return;
+    }
     setUploading(true);
     try {
+      // 可解析的文档（txt/md/json/docx/pdf）先抽取文本，供策展 AI 直接读取内容
+      let parsedText: string | undefined;
+      if (/\.(txt|md|markdown|json|csv|text|docx|pdf)$/i.test(file.name)) {
+        try {
+          const fd = new FormData();
+          fd.append("file", file);
+          const pr = await fetch("/api/parse-document", { method: "POST", body: fd });
+          const pdata = await pr.json();
+          if (pr.ok && pdata?.text) parsedText = String(pdata.text);
+        } catch { /* 解析失败不阻断上传，仅保留文件元数据 */ }
+      }
       const res = await fetch(`/api/projects/${id}/files`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -632,6 +648,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           size: Math.round(file.size / 1024),
           docTypeLabel,
           type: "file",
+          parsedText,
         }),
       });
       if (res.ok) {

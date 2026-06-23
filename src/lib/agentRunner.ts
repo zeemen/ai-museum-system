@@ -38,8 +38,22 @@ const DEFAULT_API_BASES: Record<string, string> = {
 function buildCurationPrompt(params: CurationParams, project?: Project, files?: import("./db").FileAsset[]): string {
   const { hallTypes, hallSubtypes, hallThemes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
 
+  // 资料联动：从「项目资料中心」按分类取已解析文本（防止单段过长撑爆提示词）。
+  const CONTENT_CAP = 60000;
+  const capText = (s: string) => (s.length > CONTENT_CAP ? `${s.slice(0, CONTENT_CAP)}\n…（内容过长，已截断）` : s);
+  const pickByLabel = (kw: string) =>
+    (files ?? [])
+      .filter((f) => (f.docTypeLabel ?? "").includes(kw) && f.parsedText && f.parsedText.trim())
+      .map((f) => `〔${f.name}〕\n${f.parsedText!.trim()}`)
+      .join("\n\n");
+  const outlineFromFiles = pickByLabel("现有内容大纲");
+  const unitMaterial = pickByLabel("部分或单元资料");
+
+  // 现有内容大纲：策划面板手填/上传的 existingOutline + 资料中心「现有内容大纲」文件，合并后驱动整合优化模式。
+  const effectiveOutline = [existingOutline?.trim(), outlineFromFiles].filter(Boolean).join("\n\n");
+
   // 整合优化模式：客户已提供较完整大纲，需在保留原结构前提下补充优化，而非从零生成。
-  const reviseMode = !!(existingOutline && existingOutline.trim());
+  const reviseMode = !!effectiveOutline;
   const weight = Math.min(100, Math.max(0, reviseWeight ?? 30));
 
   // 划分规格：整合模式沿用现有大纲层级；手动模式按用户指定数量；自动模式由 AI 自行规划。
@@ -69,7 +83,16 @@ function buildCurationPrompt(params: CurationParams, project?: Project, files?: 
 - 将整合优化后的内容完整匹配进对应的部分/单元/组，并输出与下方完全一致的 JSON 结构。
 
 【客户现有大纲原文】:
-${existingOutline!.trim()}
+${capText(effectiveOutline)}
+
+`
+    : "";
+
+  // 部分/单元参考资料：资料中心「部分或单元资料」文件内容，要求 AI 按层级匹配融入。
+  const unitBlock = unitMaterial
+    ? `【部分/单元参考资料 —— 请按内容匹配到对应层级】:
+以下是甲方提供的、对应某些部分或单元的素材。请在生成大纲时，将这些内容准确消化、整合并匹配进相应的【部分】或【展示单元】的内容大纲/布展大纲中（不要简单堆砌或原样照搬）：
+${capText(unitMaterial)}
 
 `
     : "";
@@ -113,7 +136,7 @@ ${existingOutline!.trim()}
 
   return `你是一个资深的展馆展陈设计策划总监。请为我策划一个展馆的规划设计大纲。
 
-${projectInfoLines.join("\n")}${reviseBlock}【策划参数设定】:
+${projectInfoLines.join("\n")}${reviseBlock}${unitBlock}【策划参数设定】:
 ${venueLines}
 ${structureSpec}
 ${styleDesc ? `- 整体风格细节描述（用于指导空间美学方向）: ${styleDesc}\n` : ""}

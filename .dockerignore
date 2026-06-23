@@ -1,0 +1,23 @@
+# Never bake local data (21MB db.json may contain API keys/runtime data) or secrets
+data
+.env
+.env.*
+!.env.example
+
+# Build artifacts & deps (rebuilt inside the image)
+node_modules
+.next
+out
+build
+coverage
+
+# VCS / tooling / local junk
+.git
+.gitignore
+.DS_Store
+*.tsbuildinfo
+.vercel
+.gstack
+.serena
+npm-debug.log*
+yarn-error.log*

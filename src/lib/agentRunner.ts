@@ -35,8 +35,12 @@ const DEFAULT_API_BASES: Record<string, string> = {
   qwen: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 };
 
-// 各供应商 max_tokens（输出）安全上限，避免一刀切的高值被 API 拒绝
-// （如 DeepSeek deepseek-chat 上限 8192，超出会直接 400）。未知供应商回退 8192。
+// max_tokens（输出）上限本质按「模型」而非「供应商」：同一供应商不同模型差异极大
+// （deepseek-chat 仅 8192，而 deepseek-v4-pro 达 384000）。先查模型表，再退供应商默认。
+const MODEL_MAX_TOKENS: Record<string, number> = {
+  "deepseek-v4-pro": 384000,
+  "deepseek-reasoner": 65536,
+};
 const PROVIDER_MAX_TOKENS: Record<string, number> = {
   gemini: 8192,
   openai: 16384,
@@ -45,6 +49,11 @@ const PROVIDER_MAX_TOKENS: Record<string, number> = {
   qwen: 8192,
 };
 const DEFAULT_MAX_TOKENS = 8192;
+
+/** 解析某「供应商+模型」允许的输出 max_tokens 上限（模型表优先，供应商兜底）。 */
+function maxTokensCap(provider: string, model: string): number {
+  return MODEL_MAX_TOKENS[model.trim().toLowerCase()] ?? PROVIDER_MAX_TOKENS[provider] ?? DEFAULT_MAX_TOKENS;
+}
 
 function buildCurationPrompt(params: CurationParams, project?: Project, files?: import("./db").FileAsset[]): string {
   const { hallTypes, hallSubtypes, hallThemes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
@@ -761,13 +770,13 @@ export async function runAgentStage(
     const effectiveModel = hasOverride ? modelOverride!.modelName : (config?.model ?? "");
     const effectiveSystemPrompt = config?.systemPrompt ?? "你是一位资深展馆展陈设计策划专家。请严格按照用户要求生成策划方案，只返回标准JSON。";
     const effectiveTemperature = config?.temperature ?? 0.7;
-    // 期望值：覆盖/用户模型时争取更大输出；再按供应商上限钳制，避免超限 400。
+    // 期望值：覆盖/用户模型时争取更大输出；再按「模型/供应商」上限钳制，避免超限 400。
     const desiredMaxTokens = hasOverride
       ? Math.max(config?.maxTokens ?? 0, 32000)
       : (config?.maxTokens ?? 8000);
     const effectiveMaxTokens = Math.min(
       desiredMaxTokens,
-      PROVIDER_MAX_TOKENS[effectiveProvider] ?? DEFAULT_MAX_TOKENS
+      maxTokensCap(effectiveProvider, effectiveModel)
     );
     const effectiveKeys = hasOverride
       ? ({

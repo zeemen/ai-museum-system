@@ -16,25 +16,20 @@ type EditableFields = Pick<
   | "exhibitionArea"
   | "tempArea"
   | "functionalArea"
-  | "budget"
-  | "deadline"
-  | "restrictions"
 >;
 
 const FIELD_DEFS: Array<{
   key: keyof EditableFields;
   label: string;
   multiline?: boolean;
+  half?: boolean;   // 半宽：两两并列
   placeholder: string;
 }> = [
   { key: "name",            label: "项目名称",     placeholder: "例：粤港澳大湾区科技馆" },
-  { key: "scale",           label: "建筑面积（m²）", placeholder: "例：2000" },
-  { key: "exhibitionArea",  label: "布展区面积（m²）", placeholder: "例：1200" },
-  { key: "tempArea",        label: "临展区面积（m²）", placeholder: "例：400" },
-  { key: "functionalArea",  label: "功能区面积（m²）", placeholder: "例：400" },
-  { key: "budget",          label: "项目预算（万元）", placeholder: "例：3000" },
-  { key: "deadline",        label: "计划交付时间",  placeholder: "例：2025年12月" },
-  { key: "restrictions",    label: "约束与特殊要求", multiline: true, placeholder: "例：需兼顾无障碍通道、承重限制≤300kg/m²" },
+  { key: "scale",           label: "建筑面积（m²）", half: true, placeholder: "例：2000" },
+  { key: "exhibitionArea",  label: "布展区面积（m²）", half: true, placeholder: "例：1200" },
+  { key: "tempArea",        label: "临展区面积（m²）", half: true, placeholder: "例：400" },
+  { key: "functionalArea",  label: "功能区面积（m²）", half: true, placeholder: "例：400" },
 ];
 
 function toEditState(project: Project): EditableFields {
@@ -44,9 +39,6 @@ function toEditState(project: Project): EditableFields {
     exhibitionArea: project.exhibitionArea ?? "",
     tempArea:       project.tempArea       ?? "",
     functionalArea: project.functionalArea ?? "",
-    budget:         project.budget         ?? "",
-    deadline:       project.deadline       ?? "",
-    restrictions:   project.restrictions   ?? "",
   };
 }
 
@@ -126,13 +118,13 @@ export default function ProjectInfoPanel({ project, onSave }: ProjectInfoPanelPr
         )}
       </div>
 
-      {!collapsed && <div className="flex flex-col gap-3 text-sm">
-        {FIELD_DEFS.map(({ key, label, multiline, placeholder }) => {
+      {!collapsed && <div className="grid grid-cols-2 gap-3 text-sm">
+        {FIELD_DEFS.map(({ key, label, multiline, half, placeholder }) => {
           const value = project[key] ?? "";
           const draftValue = draft[key] ?? "";
 
           return (
-            <div key={key}>
+            <div key={key} className={half ? "" : "col-span-2"}>
               <span className="text-gray-500 block mb-0.5">{label}</span>
               {editing ? (
                 multiline ? (

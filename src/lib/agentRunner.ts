@@ -64,7 +64,7 @@ function buildCurationPrompt(params: CurationParams, project?: Project, files?: 
   const { hallTypes, hallSubtypes, hallThemes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
 
   // 资料联动：从「项目资料中心」按分类取已解析文本（防止单段过长撑爆提示词）。
-  const CONTENT_CAP = 60000;
+  const CONTENT_CAP = 256000;
   const capText = (s: string) => (s.length > CONTENT_CAP ? `${s.slice(0, CONTENT_CAP)}\n…（内容过长，已截断）` : s);
   const pickByLabel = (kw: string) =>
     (files ?? [])

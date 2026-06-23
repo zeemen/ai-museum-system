@@ -49,6 +49,10 @@ interface CurationConfigPanelProps {
 
 const CH_NUMS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
 
+// 现有大纲上传大小上限（与服务器端 /api/parse-document 保持一致）
+const MAX_UPLOAD_MB = 10;
+const MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024 * 1024;
+
 export default function CurationConfigPanel({
   defaultAreaCount = 3,
   initialConfig,
@@ -63,6 +67,7 @@ export default function CurationConfigPanel({
   const [useExisting, setUseExisting] = useState(() => initialConfig?.useExisting ?? false);
   const [existingOutline, setExistingOutline] = useState(() => initialConfig?.existingOutline ?? "");
   const [existingOutlineName, setExistingOutlineName] = useState(() => initialConfig?.existingOutlineName ?? "");
+  const [parsingFile, setParsingFile] = useState(false);
   const [reviseWeight, setReviseWeight] = useState(() => initialConfig?.reviseWeight ?? DEFAULT_REVISE_WEIGHT);
   const [savedTick, setSavedTick] = useState(false);
   const [areaCount, setAreaCount] = useState(() => initialConfig?.areaCount ?? defaultAreaCount);
@@ -152,22 +157,46 @@ export default function CurationConfigPanel({
     reviseWeight,
   });
 
-  const handleOutlineFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleOutlineFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
-    const isText = /\.(txt|md|markdown|json|csv|text)$/i.test(file.name);
-    if (!isText) {
-      alert("暂仅支持读取 .txt / .md / .json 等文本文件。Word、PDF 等格式请先复制内容，再粘贴到下方文本框。");
+    if (file.size > MAX_UPLOAD_BYTES) {
+      alert(`文件过大（最大 ${MAX_UPLOAD_MB}MB，当前 ${(file.size / 1024 / 1024).toFixed(1)}MB）。请压缩后重试，或直接粘贴大纲内容。`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setExistingOutline(String(reader.result ?? ""));
+    const isText = /\.(txt|md|markdown|json|csv|text)$/i.test(file.name);
+    const isDoc = /\.(docx|pdf)$/i.test(file.name);
+    if (!isText && !isDoc) {
+      alert("支持 .txt / .md / .json / .docx / .pdf。旧版 .doc 请另存为 .docx，或复制内容粘贴到下方文本框。");
+      return;
+    }
+    // 纯文本：浏览器端直接读取，零开销
+    if (isText) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setExistingOutline(String(reader.result ?? ""));
+        setExistingOutlineName(file.name);
+      };
+      reader.onerror = () => alert("文件读取失败，请重试或直接粘贴大纲内容。");
+      reader.readAsText(file);
+      return;
+    }
+    // Word / PDF：上传到服务器解析为文本
+    setParsingFile(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/parse-document", { method: "POST", body: fd });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "解析失败");
+      setExistingOutline(String(data.text ?? ""));
       setExistingOutlineName(file.name);
-    };
-    reader.onerror = () => alert("文件读取失败，请重试或直接粘贴大纲内容。");
-    reader.readAsText(file);
+    } catch (err) {
+      alert(`解析失败：${err instanceof Error ? err.message : "未知错误"}。可改用复制粘贴的方式。`);
+    } finally {
+      setParsingFile(false);
+    }
   };
 
   const clearExistingOutline = () => {
@@ -329,13 +358,14 @@ export default function CurationConfigPanel({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label className="text-sm font-bold text-white">现有大纲内容</label>
-                <label className="flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded cursor-pointer text-gray-300 border border-white/10 hover:bg-white/5 hover:text-white transition-all">
-                  <Upload className="h-3 w-3" />
-                  上传文本文件
+                <label className={`flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded border border-white/10 transition-all ${parsingFile ? "opacity-60 cursor-wait text-gray-400" : "cursor-pointer text-gray-300 hover:bg-white/5 hover:text-white"}`}>
+                  {parsingFile ? <Loader2 className="h-3 w-3 animate-spin" /> : <Upload className="h-3 w-3" />}
+                  {parsingFile ? "解析中…" : "上传文件"}
                   <input
                     type="file"
-                    accept=".txt,.md,.markdown,.json,.csv,.text"
+                    accept=".txt,.md,.markdown,.json,.csv,.text,.docx,.pdf"
                     className="hidden"
+                    disabled={parsingFile}
                     onChange={handleOutlineFile}
                   />
                 </label>
@@ -364,7 +394,7 @@ export default function CurationConfigPanel({
               <p className="text-[10px] text-gray-500 mt-1">
                 {existingOutline.trim().length > 0
                   ? `约 ${existingOutline.trim().length} 字`
-                  : "支持上传 .txt / .md / .json 文本文件，或直接粘贴。"}
+                  : `支持上传 .txt / .md / .json / .docx / .pdf（单文件 ≤ ${MAX_UPLOAD_MB}MB），或直接粘贴。`}
               </p>
             </div>
 

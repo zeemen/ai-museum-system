@@ -132,10 +132,12 @@ export async function runPromptArea(
     const userPrompt = buildLLMPrompt(area, parts);
     const onToken = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;
 
+    let finishReason: string | null = null;
     const responseText = await callLLM(
       modelOverride!.provider, modelOverride!.modelName,
       systemPrompt, userPrompt,
-      0.7, 4000, effectiveKeys, onToken
+      0.7, 4000, effectiveKeys, onToken, undefined,
+      (meta) => { finishReason = meta.finishReason; }
     );
 
     let jsonStr = responseText.trim();
@@ -155,7 +157,7 @@ export async function runPromptArea(
     } catch (e: unknown) {
       // Template prompts used to be merged into prompt_integration here, so a
       // failed area looked identical to a generated one in the saved output.
-      const detail = `[${area.title}] ${describeJsonFailure(jsonStr, e, modelOverride!.modelName)}`;
+      const detail = `[${area.title}] ${describeJsonFailure(jsonStr, e, modelOverride!.modelName, finishReason)}`;
       emit("log", `❌ ${detail}`);
       throw new Error(detail);
     }

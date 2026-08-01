@@ -1,22 +1,27 @@
 /**
  * Turns a JSON.parse failure on an LLM response into an actionable message.
  *
- * Two failures look the same from outside but need opposite fixes:
+ * The cause is taken from the provider's own stop reason, not inferred from the
+ * parse error. That distinction matters: V8 reports "Unexpected end of JSON
+ * input" whenever a document ends early, but "ended early" has several causes
+ * with opposite fixes —
  *
- *   - Truncated by the output-token ceiling → raise maxTokens, or ask for less.
- *     V8 reports this as "Unexpected end of JSON input".
- *   - Malformed mid-document → the model wrote bad JSON, almost always an
- *     unescaped ASCII quote inside a Chinese string. Retrying is what helps;
- *     shrinking the request does nothing. V8 reports a position, e.g.
- *     "Expected ',' or '}' after property value in JSON at position 12380".
+ *   - finish_reason "length" / "MAX_TOKENS" → really did hit the output ceiling.
+ *     Raise maxTokens or ask for less.
+ *   - finish_reason "stop" → the model decided it was done and still emitted
+ *     invalid JSON. Raising maxTokens changes nothing; retry, or the prompt is
+ *     at fault.
+ *   - no finish_reason at all → the stream ended without the provider saying
+ *     why, which usually means the connection dropped.
  *
- * Reporting every failure as truncation sends the investigation the wrong way,
- * so the two are separated here and the offending text is quoted inline — a bug
- * report then carries its own evidence instead of a 300-character prefix that
- * almost never contains the fault.
+ * An earlier version of this file asserted "这是输出上限导致的" for every
+ * premature end. On a 1350-character response against an 8192-token ceiling that
+ * was plainly wrong and sent the user to adjust a setting that was not the
+ * limiter. Where the cause is not known, this says so rather than guessing.
  */
 
 const CONTEXT_CHARS = 60;
+const TAIL_CHARS = 120;
 
 function positionOf(error: unknown): number | null {
   if (!(error instanceof Error)) return null;
@@ -35,17 +40,32 @@ function excerpt(raw: string, position: number): string {
   return `${start > 0 ? "…" : ""}${raw.slice(start, position)}⟪✗⟫${raw.slice(position, end)}${end < raw.length ? "…" : ""}`;
 }
 
+/** Where the response gave out — the single most useful thing in a bug report. */
+function tail(raw: string): string {
+  const t = raw.slice(-TAIL_CHARS);
+  return `${raw.length > TAIL_CHARS ? "…" : ""}${t}`;
+}
+
+const HIT_CEILING = new Set(["length", "max_tokens", "MAX_TOKENS"]);
+const MODEL_STOPPED = new Set(["stop", "STOP", "end_turn"]);
+
 /**
  * Build the message thrown when a model response will not parse. There is no
  * fallback by design: a repaired or templated result looks like a successful
  * run and silently corrupts every downstream stage that reads this output.
+ *
+ * `finishReason` is the provider's own stop reason; pass null when unknown.
  */
-export function describeJsonFailure(jsonStr: string, error: unknown, model: string): string {
-  const where = `（模型 ${model}，已接收 ${jsonStr.length} 字符）`;
+export function describeJsonFailure(
+  jsonStr: string,
+  error: unknown,
+  model: string,
+  finishReason: string | null = null
+): string {
+  const reasonNote = finishReason ? `，finish_reason=${finishReason}` : "，未收到 finish_reason";
+  const where = `（模型 ${model}，已接收 ${jsonStr.length} 字符${reasonNote}）`;
 
-  // V8 also says "Unexpected end of JSON input" for an empty string, but nothing
-  // was truncated — the model returned no content at all. Telling the user to
-  // raise maxTokens here sends them after the wrong problem.
+  // An empty response was not truncated — nothing ever arrived.
   if (jsonStr.trim().length === 0) {
     return (
       `模型没有返回任何内容${where}。请检查 API Key 是否有效、账户额度是否用尽，` +
@@ -54,26 +74,52 @@ export function describeJsonFailure(jsonStr: string, error: unknown, model: stri
   }
 
   const position = positionOf(error);
-  const ranOut = isPrematureEnd(error) || (position !== null && position >= jsonStr.length - 1);
+  const endedEarly = isPrematureEnd(error) || (position !== null && position >= jsonStr.length - 1);
 
-  if (ranOut) {
+  // Malformed in the middle: length was never the issue, whatever the reason.
+  if (!endedEarly && position !== null) {
     return (
-      `模型输出在结尾处被截断，JSON 不完整${where}。` +
-      `这是输出上限导致的：请在「运行参数设置」中调高 maxTokens，或改用输出上限更大的模型，` +
-      `也可以减少展区/单元数量后重试。`
+      `模型返回的 JSON 在第 ${position} 个字符处格式有误${where}。` +
+      `出错位置不在结尾，因此与输出上限无关——常见原因是字符串内的半角引号未转义。重试一次通常即可。\n` +
+      `出错位置附近：${excerpt(jsonStr, position)}`
     );
   }
 
-  if (position === null) {
+  if (!endedEarly) {
     return (
       `模型返回的 JSON 无法解析${where}：${error instanceof Error ? error.message : String(error)}。` +
       `这通常是模型输出格式有误，重试一次即可。`
     );
   }
 
+  // Ended early — now let the provider say why.
+  if (finishReason && HIT_CEILING.has(finishReason)) {
+    return (
+      `模型输出达到 max_tokens 上限被截断${where}。` +
+      `请调高 maxTokens，或改用输出上限更大的模型，也可以减少展区/单元数量后重试。\n` +
+      `结尾处收到的内容：${tail(jsonStr)}`
+    );
+  }
+
+  if (finishReason && MODEL_STOPPED.has(finishReason)) {
+    return (
+      `模型主动结束了输出，但返回的 JSON 不完整${where}。` +
+      `这不是输出上限问题（调高 maxTokens 无效）——模型没写完就停了。请重试；` +
+      `若反复出现，多半是提示词或输入资料让模型提前收尾。\n` +
+      `结尾处收到的内容：${tail(jsonStr)}`
+    );
+  }
+
+  if (finishReason) {
+    return (
+      `模型输出提前结束，JSON 不完整${where}。请根据该 finish_reason 排查（如内容被安全策略拦截等），然后重试。\n` +
+      `结尾处收到的内容：${tail(jsonStr)}`
+    );
+  }
+
   return (
-    `模型返回的 JSON 在第 ${position} 个字符处格式有误${where}。` +
-    `出错位置不在结尾，因此不是输出上限导致的——常见原因是字符串内的半角引号未转义。重试一次通常即可。\n` +
-    `出错位置附近：${excerpt(jsonStr, position)}`
+    `模型输出提前结束，JSON 不完整${where}。供应商未说明中断原因，通常是连接中断或响应被截流；` +
+    `请重试一次。若稳定复现，再考虑调高 maxTokens 或更换模型。\n` +
+    `结尾处收到的内容：${tail(jsonStr)}`
   );
 }

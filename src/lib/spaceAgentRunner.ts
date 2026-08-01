@@ -523,10 +523,12 @@ export async function runSpaceSubAgent(
       : disciplineId === "lighting_design" ? lightingConfig?.materials
       : disciplineId === "digital_design" ? multimediaConfig?.materials
       : undefined;
+    let finishReason: string | null = null;
     const responseText = await callLLM(
       effectiveProvider, effectiveModel,
       systemPromptFinal, finalUserPrompt,
-      0.7, 12000, effectiveKeys, onToken, materialsToImages(disciplineMaterials)
+      0.7, 12000, effectiveKeys, onToken, materialsToImages(disciplineMaterials),
+      (meta) => { finishReason = meta.finishReason; }
     );
 
     let jsonStr = responseText.trim();
@@ -545,7 +547,7 @@ export async function runSpaceSubAgent(
     } catch (e: unknown) {
       // Template data used to be merged into space_design here, which made a
       // failed discipline look like a finished one in the saved output.
-      const detail = `[${discipline.label}] ${describeJsonFailure(jsonStr, e, effectiveModel)}`;
+      const detail = `[${discipline.label}] ${describeJsonFailure(jsonStr, e, effectiveModel, finishReason)}`;
       emit("log", `❌ ${detail}`);
       throw new Error(detail);
     }

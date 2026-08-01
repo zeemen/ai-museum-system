@@ -214,11 +214,19 @@ JSON结构示例如下：
 }`;
 }
 
-async function readGeminiStream(response: Response, onToken: (chunk: string) => void): Promise<string> {
+/** What the provider returned, plus why it stopped. */
+export interface LLMResult {
+  text: string;
+  /** Provider-reported stop reason: OpenAI "length"/"stop", Gemini "MAX_TOKENS"/"STOP". Null if none was sent. */
+  finishReason: string | null;
+}
+
+async function readGeminiStream(response: Response, onToken: (chunk: string) => void): Promise<LLMResult> {
   const reader = response.body!.getReader();
   const decoder = new TextDecoder();
   let fullText = "";
   let buffer = "";
+  let finishReason: string | null = null;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -234,17 +242,20 @@ async function readGeminiStream(response: Response, onToken: (chunk: string) => 
         const json = JSON.parse(data);
         const chunk = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
         if (chunk) { fullText += chunk; onToken(chunk); }
+        const reason = json.candidates?.[0]?.finishReason;
+        if (reason) finishReason = reason;
       } catch { /* ignore malformed SSE chunks */ }
     }
   }
-  return fullText;
+  return { text: fullText, finishReason };
 }
 
-async function readOpenAIStream(response: Response, onToken: (chunk: string) => void): Promise<string> {
+async function readOpenAIStream(response: Response, onToken: (chunk: string) => void): Promise<LLMResult> {
   const reader = response.body!.getReader();
   const decoder = new TextDecoder();
   let fullText = "";
   let buffer = "";
+  let finishReason: string | null = null;
 
   while (true) {
     const { done, value } = await reader.read();
@@ -260,10 +271,15 @@ async function readOpenAIStream(response: Response, onToken: (chunk: string) => 
         const json = JSON.parse(data);
         const delta = json.choices?.[0]?.delta?.content ?? "";
         if (delta) { fullText += delta; onToken(delta); }
+        // Ground truth for why generation stopped: "length" = hit the output
+        // ceiling, "stop" = the model chose to end. Without it, an incomplete
+        // response can only be guessed at.
+        const reason = json.choices?.[0]?.finish_reason;
+        if (reason) finishReason = reason;
       } catch { /* ignore malformed SSE chunks */ }
     }
   }
-  return fullText;
+  return { text: fullText, finishReason };
 }
 
 export interface LLMImage {
@@ -288,8 +304,10 @@ export async function callLLM(
   maxTokens: number,
   apiKeys: ApiKeyStore,
   onToken?: (chunk: string) => void,
-  images?: LLMImage[]
+  images?: LLMImage[],
+  onMeta?: (meta: LLMResult) => void
 ): Promise<string> {
+  const emitMeta = (r: LLMResult): string => { onMeta?.(r); return r.text; };
   const imgs = images ?? [];
   const apiKey = (apiKeys as Record<string, string | undefined>)[provider];
 
@@ -323,7 +341,7 @@ export async function callLLM(
         const errText = await response.text();
         throw new Error(`Gemini API Error (Status ${response.status}): ${errText}`);
       }
-      return readGeminiStream(response, onToken);
+      return emitMeta(await readGeminiStream(response, onToken));
     }
 
     const url = `${base}/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -344,7 +362,10 @@ export async function callLLM(
     }
 
     const data = await response.json();
-    return data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    return emitMeta({
+      text: data.candidates?.[0]?.content?.parts?.[0]?.text ?? "",
+      finishReason: data.candidates?.[0]?.finishReason ?? null,
+    });
   }
 
   // OpenAI-compatible providers: openai, deepseek, kimi, qwen
@@ -391,11 +412,14 @@ export async function callLLM(
   }
 
   if (onToken) {
-    return readOpenAIStream(response, onToken);
+    return emitMeta(await readOpenAIStream(response, onToken));
   }
 
   const data = await response.json();
-  return data.choices?.[0]?.message?.content ?? "";
+  return emitMeta({
+    text: data.choices?.[0]?.message?.content ?? "",
+    finishReason: data.choices?.[0]?.finish_reason ?? null,
+  });
 }
 
 
@@ -513,6 +537,7 @@ export async function runAgentStage(
 
       const onToken = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;
 
+      let finishReason: string | null = null;
       const responseText = await callLLM(
         effectiveProvider,
         effectiveModel,
@@ -521,7 +546,9 @@ export async function runAgentStage(
         effectiveTemperature,
         effectiveMaxTokens,
         effectiveKeys,
-        onToken
+        onToken,
+        undefined,
+        (meta) => { finishReason = meta.finishReason; }
       );
 
       // Extract JSON from LLM response — handle code blocks, preamble, and trailing text
@@ -545,7 +572,7 @@ export async function runAgentStage(
         // result, so a failed run was indistinguishable from a good one — and
         // every later stage read the substituted content as if the model had
         // produced it. Failing here is what makes the problem visible.
-        const detail = describeJsonFailure(jsonStr, e, effectiveModel);
+        const detail = describeJsonFailure(jsonStr, e, effectiveModel, finishReason);
         log(`❌ ${detail}`);
         throw new Error(detail);
       }

@@ -44,7 +44,10 @@ const DEFAULT_API_BASES: Record<string, string> = {
 // max_tokens（输出）上限本质按「模型」而非「供应商」：同一供应商不同模型差异极大
 // （deepseek-chat 仅 8192，而 deepseek-v4-pro 达 384000）。先查模型表，再退供应商默认。
 const MODEL_MAX_TOKENS: Record<string, number> = {
+  // V4 pro 与 flash 在 DeepSeek 定价文档中共用同一行「MAXIMUM: 384K」。
+  // flash 此前漏登记，落到 deepseek 供应商默认的 8192——比真实上限低 47 倍。
   "deepseek-v4-pro": 384000,
+  "deepseek-v4-flash": 384000,
   "deepseek-reasoner": 65536,
 };
 const PROVIDER_MAX_TOKENS: Record<string, number> = {

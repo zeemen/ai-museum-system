@@ -43,6 +43,16 @@ function excerpt(raw: string, position: number): string {
 export function describeJsonFailure(jsonStr: string, error: unknown, model: string): string {
   const where = `（模型 ${model}，已接收 ${jsonStr.length} 字符）`;
 
+  // V8 also says "Unexpected end of JSON input" for an empty string, but nothing
+  // was truncated — the model returned no content at all. Telling the user to
+  // raise maxTokens here sends them after the wrong problem.
+  if (jsonStr.trim().length === 0) {
+    return (
+      `模型没有返回任何内容${where}。请检查 API Key 是否有效、账户额度是否用尽，` +
+      `以及接口地址和模型名是否填写正确，然后重试。`
+    );
+  }
+
   const position = positionOf(error);
   const ranOut = isPrematureEnd(error) || (position !== null && position >= jsonStr.length - 1);
 

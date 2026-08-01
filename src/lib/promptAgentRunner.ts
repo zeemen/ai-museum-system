@@ -1,6 +1,7 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import type { CurationData, CurationArea } from "./curationTypes";
+import { describeJsonFailure } from "./jsonDiagnostics";
 
 export interface AreaParts {
   part1: string;
@@ -50,17 +51,6 @@ function buildAreaParts(area: CurationArea, spaceData: Record<string, unknown>):
     part4: extractAreaContent(spaceData, "wall_design", area.id),
     part5: extractAreaContent(spaceData, "digital_design", area.id),
     part6: extractAreaContent(spaceData, "lighting_design", area.id),
-  };
-}
-
-function buildTemplateEngines(area: CurationArea, parts: AreaParts): AreaEngines {
-  const base = `${area.title} exhibition space, ${area.style} style, museum interior`;
-  const hasLighting = parts.part6.length > 0;
-  return {
-    midjourney: `${base}, professional exhibition design, architectural visualization, ${hasLighting ? "dramatic atmospheric lighting" : "ambient lighting"}, ultra-detailed, 8k resolution --ar 16:9 --v 6`,
-    stable_diffusion: `${base}, exhibition hall, modern museum design, cinematic lighting, photorealistic, high quality, detailed architecture, professional photography`,
-    dalle: `A museum exhibition space for "${area.title}" with ${area.style} aesthetic. Professional architectural photography showing the complete exhibition design with immersive spatial experience.`,
-    jimeng: `${area.title}部分，${area.style}风格，博物馆室内设计，专业展陈空间，精致细节，超写实渲染效果图，宏大空间感，光影层次丰富`,
   };
 }
 
@@ -163,15 +153,16 @@ export async function runPromptArea(
       engines = JSON.parse(jsonStr) as AreaEngines;
       emit("log", `[${area.title}] ✅ 引擎提示词解析成功`);
     } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      emit("log", `[${area.title}] ⚠️ JSON解析失败，使用模板提示词。原因: ${msg}`);
-      engines = buildTemplateEngines(area, parts);
+      // Template prompts used to be merged into prompt_integration here, so a
+      // failed area looked identical to a generated one in the saved output.
+      const detail = `[${area.title}] ${describeJsonFailure(jsonStr, e, modelOverride!.modelName)}`;
+      emit("log", `❌ ${detail}`);
+      throw new Error(detail);
     }
   } else {
-    emit("log", `[${area.title}] 未配置 API Key，使用本地模板提示词`);
-    await new Promise(r => setTimeout(r, 400));
-    engines = buildTemplateEngines(area, parts);
-    emit("log", `[${area.title}] 模板提示词加载完成`);
+    const detail = `[${area.title}] 未配置 API Key，无法生成提示词。请在「运行参数设置」中填写 API Key 后重试。`;
+    emit("log", `❌ ${detail}`);
+    throw new Error(detail);
   }
 
   const areaOutput: AreaPromptOutput = {

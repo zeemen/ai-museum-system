@@ -236,7 +236,7 @@ export default function AdminDashboard() {
               <form onSubmit={handleSaveSettings} className="flex flex-col gap-6">
                 <div className="border-b border-white/5 pb-3">
                   <h3 className="text-base font-bold text-white">大模型供应商配置</h3>
-                  <p className="text-sm text-gray-500 mt-1">设置各供应商的 API 密钥、接口地址和默认模型。未配置 API 密钥时将自动降级使用本地 Mock 模版。</p>
+                  <p className="text-sm text-gray-500 mt-1">设置各供应商的 API 密钥、接口地址和默认模型。未配置 API 密钥时生成会直接报错，不再降级到本地模板。</p>
                 </div>
 
                 {/* 全局模型用途：文字模型 / 视觉模型 */}
@@ -427,8 +427,7 @@ export default function AdminDashboard() {
                             onChange={(e) => handleConfigChange(index, "provider", e.target.value)}
                             className="px-2.5 py-1 text-sm rounded bg-background border border-gray-800 text-white"
                           >
-                            <option value="local">本地 (Mock/演示)</option>
-                            <option value="gemini">Gemini</option>
+                                                        <option value="gemini">Gemini</option>
                             <option value="openai">OpenAI</option>
                             <option value="deepseek">DeepSeek</option>
                             <option value="kimi">Kimi</option>

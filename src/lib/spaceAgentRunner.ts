@@ -2,7 +2,7 @@ import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { getMethodology } from "./methodologies";
 import { materialsToImages } from "./modelResolve";
-import { errorMessage } from "./errors";
+import { describeJsonFailure } from "./jsonDiagnostics";
 import type { CurationData, CurationArea, CurationUnit, CurationSubPartition, CurationExhibit } from "./curationTypes";
 import type { AreaSizeConfig } from "./areaSizeTypes";
 import type { SpaceConditionConfig } from "./spaceConditionOptions";
@@ -434,30 +434,6 @@ ${OUTLINE_CONTRACT}
 ${jsonSkeleton}`;
 }
 
-function buildMockAreas(curationData: CurationData, label: string): Record<string, SpaceAreaOutput> {
-  const result: Record<string, SpaceAreaOutput> = {};
-  for (const area of (curationData.areas ?? [])) {
-    const units: Record<string, SpaceUnitOutput> = {};
-    for (const unit of (area.units ?? [])) {
-      const subPartitions: Record<string, SpaceNodeOutput> = {};
-      for (const sp of (unit.subPartitions ?? [])) {
-        subPartitions[sp.id] = {
-          content: `${label}设计（${sp.title}）：该组的${label}专项说明，涵盖材质选型、尺寸参数、工艺节点与视觉效果定义，确保与"${sp.style}"风格设定高度吻合。`,
-        };
-      }
-      units[unit.id] = {
-        content: `${label}设计（${unit.title}）：该展示单元的${label}整体方案，结合"${unit.style}"风格进行专项设计，明确空间尺度控制、界面材质处理与功能分区布局逻辑。`,
-        subPartitions,
-      };
-    }
-    result[area.id] = {
-      content: `${label}设计（${area.title}）：该部分${label}总体方案，以"${area.style}"为核心风格语言，从宏观流线到细节节点进行系统性设计，确保空间氛围与展示主题高度统一、技术实施路径清晰可落地。`,
-      units,
-    };
-  }
-  return result;
-}
-
 export async function runSpaceSubAgent(
   projectId: string,
   disciplineId: DisciplineId,
@@ -567,14 +543,16 @@ export async function runSpaceSubAgent(
       areas = JSON.parse(jsonStr);
       emit("log", `[${discipline.label}] ✅ 解析成功`);
     } catch (e: unknown) {
-      emit("log", `[${discipline.label}] ⚠️ JSON解析失败，使用模板数据。原因: ${errorMessage(e)}`);
-      areas = buildMockAreas(curationData, discipline.label);
+      // Template data used to be merged into space_design here, which made a
+      // failed discipline look like a finished one in the saved output.
+      const detail = `[${discipline.label}] ${describeJsonFailure(jsonStr, e, effectiveModel)}`;
+      emit("log", `❌ ${detail}`);
+      throw new Error(detail);
     }
   } else {
-    emit("log", `[${discipline.label}] 未配置 API Key，使用本地模板数据`);
-    await new Promise(r => setTimeout(r, 600));
-    areas = buildMockAreas(curationData, discipline.label);
-    emit("log", `[${discipline.label}] 模板数据加载完成`);
+    const detail = `[${discipline.label}] 未配置 API Key，无法生成内容。请在「运行参数设置」中填写 API Key 后重试。`;
+    emit("log", `❌ ${detail}`);
+    throw new Error(detail);
   }
 
   // Merge into the shared space_design output

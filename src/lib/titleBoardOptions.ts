@@ -5,7 +5,7 @@ import {
   MOUNT_MODES, MAT_TIERS, LIGHTING, COLOR_TEMPS, INFO_DENSITY, GRAPHIC_FOCUS,
   type SwatchOption, type MotifOption,
 } from "./titleBoardData";
-import type { CurationData } from "./curationTypes";
+import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 
 export {
   CRAFT_TITLE, MAT_PANEL, MOUNT, FONT_TITLE, BODY_FONTS, LAYOUT, DECOR,
@@ -391,30 +391,66 @@ export function runConsistencyChecks(config: TitleDesignConfig, curationData: Cu
   return checks;
 }
 
-// ── 供 06 Prompt 集成回写【分区标题板】段（读组级设计） ─────────────────────
+/**
+ * 这一组在空间里实际能看到的是哪一级标题板。
+ *
+ * 与 resolveBoards 的产出规则严格对应：levels="1" 只出部分板，"2" 到单元板为止，
+ * "3" 才有组板——且单元未细分时（effSp.id 即 unit.id）resolveBoards 不会为它出组板。
+ *
+ * 旧实现一律取 group 级。默认配置就是 levels="2"，等于在描述一块并不存在的板，
+ * 还用错了整档参数（单元板 1800×2000/字高 130mm，组板 1000×1400/字高 70mm）。
+ */
+function governingLevel(config: TitleDesignConfig, unit: CurationUnit, spId: string): TitleBoardLevel {
+  if (config.sys.levels === "1") return "part";
+  if (config.sys.levels === "2") return "unit";
+  return (unit.subPartitions ?? []).some((sp) => sp.id === spId) ? "group" : "unit";
+}
+
+// ── 供 07 Prompt 集成回写【分区标题板】段 ────────────────────────────────────
 export function titleBoardForIntegration(
   config: TitleDesignConfig | null,
-  areaId: string,
-  unitId: string,
-  spId: string,
-  fallbackTitle: string,
-  areaIndex = 0,
+  area: CurationArea,
+  unit: CurationUnit,
+  effSp: { id: string; title: string },
+  areaIndex: number,
 ): string {
-  if (!config) return `"${fallbackTitle}"`;
-  const { color, motif } = resolveAreaStyle(config, areaId, areaIndex);
-  const d = config.sys.level.group;
-  const craft = CRAFT_TITLE[d.craftTitle];
-  const font = FONT_TITLE[d.fontTitle];
-  const layout = LAYOUT[d.layout];
-  const tier = MAT_TIERS[config.sys.matTier];
+  if (!config) return `"${effSp.title}"`;
 
-  const ov = config.overrides;
-  const title =
-    ov[`${areaId}/${unitId}/${spId}`]?.titleCn ??
-    ov[`${areaId}/${unitId}`]?.titleCn ??
-    ov[areaId]?.titleCn ??
-    fallbackTitle;
+  const level = governingLevel(config, unit, effSp.id);
+  const d = config.sys.level[level];
+  const { color, motif } = resolveAreaStyle(config, area.id, areaIndex);
+  const tier = MAT_TIERS[config.sys.matTier];
+  const { craft, font, layout, mount, decor, lighting } = designWords(d);
+
+  // 标题与编号都跟着层级走：两级配置下观众看到的是单元板，上面是单元标题，
+  // 拿组标题去渲染那块板是错的。
+  const key = level === "part" ? area.id
+            : level === "unit" ? `${area.id}/${unit.id}`
+            : `${area.id}/${unit.id}/${effSp.id}`;
+  const fallback = level === "part" ? area.title
+                 : level === "unit" ? unit.title
+                 : effSp.title;
+  const ov = config.overrides[key] ?? {};
+  const title = ov.titleCn ?? fallback ?? effSp.title;
+  const sub = ov.sub ?? "";
+
+  const unitIndex = Math.max(0, (area.units ?? []).findIndex((u) => u.id === unit.id));
+  const spIndex = Math.max(0, (unit.subPartitions ?? []).findIndex((sp) => sp.id === effSp.id));
+  const num = genNumber(config.sys.numStyle, level, areaIndex, unitIndex, spIndex);
+
+  // DECOR 的 minimal 明确是「大色面无底纹」，再叠母题与透明度就自相矛盾。
+  const decorText = d.decor === "minimal"
+    ? decor.cn
+    : `${motif.cn}${decor.cn}(透明度${d.decorOpacity}%)`;
 
   const grad = gradient(color, d.saturation);
-  return `组标题板"${title}"（${tier.cn}，${craft.cn}，${grad.cn}，${motif.cn}激光微蚀底纹，${font.cn}，${layout.cn}，隐藏暖光${d.colorTemp}）`;
+  return [
+    `${LEVEL_CN[level]}标题板"${title}"`,
+    `（编号"${num.cn}"`,
+    sub ? `，副标题"${sub}"` : "",
+    `，${tier.cn}，${mount.cn}`,
+    `，${craft.cn}，字高${d.titleH}mm，${font.cn}`,
+    `，${grad.cn}，${decorText}`,
+    `，${layout.cn}，${lighting.cn} ${d.colorTemp}）`,
+  ].join("");
 }

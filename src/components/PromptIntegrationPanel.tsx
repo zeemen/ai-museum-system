@@ -17,7 +17,7 @@ import { RENDER_PLATFORMS, PLATFORM_LABELS } from "@/lib/renderPlatforms";
 import { effectiveSubPartitions, type EffectiveSubPartition } from "@/lib/effectiveSubPartitions";
 import {
   CAMERA_ANGLES, ASPECT_RATIOS, RESOLUTIONS, DISCIPLINE_CHIPS, COMPONENT_META,
-  assemblePromptComponents, buildBaseComponents, isPrefaceArea, hasConfigDiscipline,
+  assemblePromptComponents, buildBaseComponents, areaIndexOf, hasConfigDiscipline,
   type CameraAngleId, type ResolutionId, type PromptComponents, type DesignConfigs, type SpaceOut,
 } from "@/lib/promptAssembler";
 import type { CurationArea, CurationData, CurationUnit } from "@/lib/curationTypes";
@@ -306,7 +306,7 @@ function SpSynthBlock({ result }: { result: SpSynthResult }) {
 // ─── Sub-partition editor block ────────────────────────────────────────────────
 
 function SpBlock({
-  area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, isPreface,
+  area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, areaIndex,
   globalCameraAngle, globalResolution, globalAspectRatio,
   override, onOverrideChange,
   canSynth, synthResult, synthRunning, synthStreaming, onSynth,
@@ -317,8 +317,8 @@ function SpBlock({
   areaConfig: AreaSizeConfig | null;
   museumType: string;
   configs: DesignConfigs;
-  /** 本部分是否为序厅——决定 04 序厅设计段是否参与拼接。 */
-  isPreface: boolean;
+  /** 本部分在大纲中的序号：序号 0 即序厅，同时决定 05 标题板的部分主色回退。 */
+  areaIndex: number;
   globalCameraAngle: CameraAngleId;
   globalResolution: ResolutionId;
   globalAspectRatio: string;
@@ -335,10 +335,10 @@ function SpBlock({
   const { components: base } = useMemo(() =>
     buildBaseComponents({
       area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs,
-      isPrefaceArea: isPreface,
+      areaIndex,
       cameraAngle: globalCameraAngle, resolution: globalResolution, aspectRatio: globalAspectRatio,
     }),
-    [area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, isPreface, globalCameraAngle, globalResolution, globalAspectRatio]
+    [area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, areaIndex, globalCameraAngle, globalResolution, globalAspectRatio]
   );
 
   const merged: PromptComponents = { ...base, ...override };
@@ -503,7 +503,7 @@ export default function PromptIntegrationPanel({
           const key = `${area.id}/${unit.id}/${effSp.id}`;
           const { components } = buildBaseComponents({
             area, unit, effSp, spaceOut: spaceOut ?? {}, archCondition, areaConfig, museumType, configs,
-            isPrefaceArea: isPrefaceArea(curationData, area.id),
+            areaIndex: areaIndexOf(curationData, area.id),
             cameraAngle: globalCameraAngle, resolution: globalResolution, aspectRatio: globalAspectRatio,
           });
           const merged = { ...components, ...(spOverrides[key] ?? {}) };
@@ -678,7 +678,7 @@ export default function PromptIntegrationPanel({
                                       areaConfig={areaConfig}
                                       museumType={museumType}
                                       configs={configs}
-                                      isPreface={isPrefaceArea(curationData, area.id)}
+                                      areaIndex={areaIndexOf(curationData, area.id)}
                                       globalCameraAngle={globalCameraAngle}
                                       globalResolution={globalResolution}
                                       globalAspectRatio={globalAspectRatio}

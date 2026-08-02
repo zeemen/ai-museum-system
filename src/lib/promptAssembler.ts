@@ -173,15 +173,19 @@ export interface BuildBaseParams {
   resolution:    string;
   aspectRatio:   string;
   /**
-   * 本部分是否就是序厅。04 序厅设计是全局单份配置（描述 curationData.areas[0]），
-   * 不像 06 那样按部分/单元/组下钻，所以由调用方判定，避免把序厅立意灌进每个展区。
+   * 本部分在大纲中的序号，由调用方从 curationData 求得。两处需要它：
+   *
+   *  · 04 序厅设计是全局单份配置（描述 areas[0]），序号为 0 即序厅——不这样限定，
+   *    序厅立意会被灌进每个展区。
+   *  · 05 标题板的部分主色/母题在 areaStyles 缺该部分时按序号回退。此前这里没传，
+   *    默认吃 0，导致大纲新增展区（05 未重存）时 07 取的颜色与 05 面板不一致。
    */
-  isPrefaceArea?: boolean;
+  areaIndex: number;
 }
 
-/** 序厅 = 大纲的首个部分，全库沿用此约定（见 prefaceAdvisor.ts）。 */
-export function isPrefaceArea(curationData: CurationData | null | undefined, areaId: string): boolean {
-  return (curationData?.areas?.[0]?.id ?? null) === areaId;
+/** 部分在大纲中的序号；-1 表示不在大纲里。序厅 = 序号 0（全库约定，见 prefaceAdvisor.ts）。 */
+export function areaIndexOf(curationData: CurationData | null | undefined, areaId: string): number {
+  return curationData?.areas?.findIndex((a) => a.id === areaId) ?? -1;
 }
 
 export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBilingual {
@@ -210,7 +214,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
   ].filter(Boolean).join("；");
 
   // 04 序厅设计：全局单份配置，只灌给序厅本身——其余展区带上序厅立意只会跑偏。
-  const prefaceDesign = params.isPrefaceArea && configs.prefaceDesign
+  const prefaceDesign = params.areaIndex === 0 && configs.prefaceDesign
     ? formatPrefaceForPrompt(configs.prefaceDesign)
     : "";
 
@@ -231,9 +235,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     styleType,
     contentOutline:    trim(effSp.contentOutline ?? "", 200),
     layoutContent:     trim(effSp.content ?? "", 200),
-    titleBoard:        configs.titleDesign
-                         ? titleBoardForIntegration(configs.titleDesign, area.id, unit.id, effSp.id, effSp.title)
-                         : `"${effSp.title}"`,
+    titleBoard:        titleBoardForIntegration(configs.titleDesign, area, unit, effSp, Math.max(0, params.areaIndex)),
     wallDesign:        waState ? formatWallForPrompt(waState) : "",
     exhibitDesign:     exState ? formatExhibitForPrompt(exState) : "",
     multimediaDesign:  mmState ? formatMultimediaForPrompt(mmState) : "",
@@ -308,11 +310,12 @@ export function buildPromptRows(params: BuildRowsParams): PromptRow[] {
   const rows: PromptRow[] = [];
   const areas: CurationArea[] = curationData?.areas ?? [];
 
-  for (const area of areas) {
+  for (const [areaIndex, area] of areas.entries()) {
     for (const unit of (area.units ?? [])) {
       for (const effSp of effectiveSubPartitions(unit)) {
         const { components, styleEn } = buildBaseComponents({
           area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, cameraAngle, resolution, aspectRatio,
+          areaIndex,
         });
         rows.push({
           areaId: area.id, areaTitle: area.title,

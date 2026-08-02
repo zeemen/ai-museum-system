@@ -4,7 +4,7 @@ import { effectiveSubPartitions } from "./effectiveSubPartitions";
 import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 import {
   buildBaseComponents,
-  isPrefaceArea,
+  areaIndexOf,
   assemblePromptComponents,
   STRUCTURED_PARTS,
   assembleEnBase,
@@ -375,7 +375,7 @@ export async function runPromptSubPartition(
 
   const { components, styleEn } = buildBaseComponents({
     area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, cameraAngle, resolution, aspectRatio,
-    isPrefaceArea: isPrefaceArea(curationData, area.id),
+    areaIndex: areaIndexOf(curationData, area.id),
   });
   const deterministicCn = assemblePromptComponents(components);
   const enBase = assembleEnBase(components, styleEn);

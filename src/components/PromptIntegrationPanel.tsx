@@ -9,6 +9,7 @@ import type { TitleDesignConfig } from "@/lib/titleBoardOptions";
 import type { PrefaceDesignConfig } from "@/lib/prefaceDesignOptions";
 import type { ExhibitItemConfig } from "@/lib/exhibitItemOptions";
 import type { WallDesignConfig } from "@/lib/wallDesignOptions";
+import type { GraphicDesignConfig } from "@/lib/graphicDesignOptions";
 import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
@@ -39,6 +40,7 @@ interface PromptIntegrationPanelProps {
   titleDesign:       TitleDesignConfig | null;
   exhibitConfig:     ExhibitItemConfig | null;
   wallConfig:        WallDesignConfig | null;
+  graphicConfig:     GraphicDesignConfig | null;
   ceilingConfig:     CeilingDesignConfig | null;
   lightingConfig:    LightingDesignConfig | null;
   multimediaConfig:  MultimediaDesignConfig | null;
@@ -465,7 +467,7 @@ function SpBlock({
 
 export default function PromptIntegrationPanel({
   curationData, spaceOut, archCondition, areaConfig, museumType,
-  exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
+  exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, graphicConfig, ceilingConfig, lightingConfig, multimediaConfig,
   canSynth = false, synthOut = {}, synthRunningKey = null, synthStreaming = "",
   onSynthSp, onSynthAll,
 }: PromptIntegrationPanelProps) {
@@ -479,8 +481,8 @@ export default function PromptIntegrationPanel({
   const areas: CurationArea[] = useMemo(() => curationData?.areas ?? [], [curationData]);
 
   const configs: DesignConfigs = useMemo(() => ({
-    exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
-  }), [exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig]);
+    exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, graphicConfig, ceilingConfig, lightingConfig, multimediaConfig,
+  }), [exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, graphicConfig, ceilingConfig, lightingConfig, multimediaConfig]);
 
   const spCount = useMemo(() =>
     areas.reduce((s: number, a) =>

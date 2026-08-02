@@ -3,10 +3,11 @@ export const MASTER_DISCIPLINE = {
   id: "master_design", label: "空间总体设计", role: "空间总体设计师", color: "blue",
 } as const;
 
-// Stage 04 展示设计 — 4 个专项子 Agent
+// Stage 06 展示设计 — 5 个专项子 Agent
 export const DISPLAY_DISCIPLINES = [
   { id: "exhibit_design", label: "展品展项",   role: "展品展项陈列设计师",   color: "purple" },
   { id: "wall_design",    label: "展立面",     role: "展立面材质造型设计师", color: "amber"  },
+  { id: "graphic_design", label: "展示平面",   role: "展示平面图形设计师",   color: "rose"   },
   { id: "digital_design", label: "多媒体互动", role: "多媒体互动系统设计师", color: "cyan"   },
   { id: "lighting_design", label: "灯光照明",  role: "灯光照明专项设计师",   color: "yellow" },
 ] as const;

@@ -19,6 +19,7 @@ import type { ExhibitionStyleConfig } from "./exhibitionStyleOptions";
 import type { TitleDesignConfig } from "./titleBoardOptions";
 import type { ExhibitItemConfig } from "./exhibitItemOptions";
 import type { WallDesignConfig } from "./wallDesignOptions";
+import type { GraphicDesignConfig } from "./graphicDesignOptions";
 import type { CeilingDesignConfig } from "./ceilingDesignOptions";
 import type { LightingDesignConfig } from "./lightingDesignOptions";
 import type { MultimediaDesignConfig } from "./multimediaDesignOptions";
@@ -97,6 +98,7 @@ export function loadConfigs(projectId: string): DesignConfigs {
     titleDesign: (db.getOutput(projectId, "title_design_config")?.content as TitleDesignConfig | undefined) ?? null,
     exhibitConfig: (db.getOutput(projectId, "exhibit_item_config")?.content as ExhibitItemConfig | undefined) ?? null,
     wallConfig: (db.getOutput(projectId, "wall_design_config")?.content as WallDesignConfig | undefined) ?? null,
+    graphicConfig: (db.getOutput(projectId, "graphic_design_config")?.content as GraphicDesignConfig | undefined) ?? null,
     ceilingConfig: (db.getOutput(projectId, "ceiling_design_config")?.content as CeilingDesignConfig | undefined) ?? null,
     lightingConfig: (db.getOutput(projectId, "lighting_design_config")?.content as LightingDesignConfig | undefined) ?? null,
     multimediaConfig: (db.getOutput(projectId, "multimedia_design_config")?.content as MultimediaDesignConfig | undefined) ?? null,

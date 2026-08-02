@@ -4,6 +4,7 @@ import { CURATION_METHODOLOGY } from "./curation";
 import { MASTER_DESIGN_METHODOLOGY } from "./masterDesign";
 import { EXHIBIT_DESIGN_METHODOLOGY } from "./exhibitDesign";
 import { WALL_DESIGN_METHODOLOGY } from "./wallDesign";
+import { GRAPHIC_DESIGN_METHODOLOGY } from "./graphicDesign";
 import { MULTIMEDIA_DESIGN_METHODOLOGY } from "./multimediaDesign";
 import { LIGHTING_DESIGN_METHODOLOGY } from "./lightingDesign";
 
@@ -13,6 +14,7 @@ const STAGE_METHODOLOGIES: Record<string, string> = {
   master_design: MASTER_DESIGN_METHODOLOGY,
   exhibit_design: EXHIBIT_DESIGN_METHODOLOGY,
   wall_design: WALL_DESIGN_METHODOLOGY,
+  graphic_design: GRAPHIC_DESIGN_METHODOLOGY,
   digital_design: MULTIMEDIA_DESIGN_METHODOLOGY,
   lighting_design: LIGHTING_DESIGN_METHODOLOGY,
 };
@@ -22,6 +24,7 @@ const STAGE_LABELS: Record<string, string> = {
   master_design: "空间总体设计",
   exhibit_design: "展品展项",
   wall_design: "展立面",
+  graphic_design: "展示平面",
   digital_design: "多媒体互动",
   lighting_design: "灯光照明",
   space_design: "空间设计",

@@ -9,11 +9,13 @@ import { DISPLAY_DISCIPLINES, DisciplineId } from "@/lib/spaceDisciplines";
 import { RunModels, RunModelConfig, runModelsConfigured } from "@/components/RunParamsPanel";
 import ExhibitItemPanel from "@/components/ExhibitItemPanel";
 import WallDesignPanel from "@/components/WallDesignPanel";
+import GraphicDesignPanel from "@/components/GraphicDesignPanel";
 import LightingDesignPanel from "@/components/LightingDesignPanel";
 import MultimediaDesignPanel from "@/components/MultimediaDesignPanel";
 import CeilingDesignPanel from "@/components/CeilingDesignPanel";
 import type { ExhibitItemConfig } from "@/lib/exhibitItemOptions";
 import type { WallDesignConfig } from "@/lib/wallDesignOptions";
+import type { GraphicDesignConfig } from "@/lib/graphicDesignOptions";
 import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
@@ -47,6 +49,7 @@ interface SpaceDesignPanelProps {
   onExhibitItemSave: (config: ExhibitItemConfig) => Promise<void>;
   onExhibitItemAutoMatch?: () => void | Promise<void>;
   onWallDesignAutoMatch?: () => void | Promise<void>;
+  onGraphicDesignAutoMatch?: () => void | Promise<void>;
   onLightingDesignAutoMatch?: () => void | Promise<void>;
   onMultimediaDesignAutoMatch?: () => void | Promise<void>;
   matchingDiscipline?: string | null;
@@ -54,6 +57,10 @@ interface SpaceDesignPanelProps {
   savingWallDesignConfig: boolean;
   onWallDesignChange: (config: WallDesignConfig) => void;
   onWallDesignSave: (config: WallDesignConfig) => Promise<void>;
+  graphicDesignConfig: GraphicDesignConfig | null;
+  savingGraphicDesignConfig: boolean;
+  onGraphicDesignChange: (config: GraphicDesignConfig) => void;
+  onGraphicDesignSave: (config: GraphicDesignConfig) => Promise<void>;
   lightingDesignConfig: LightingDesignConfig | null;
   savingLightingDesignConfig: boolean;
   onLightingDesignChange: (config: LightingDesignConfig) => void;
@@ -202,6 +209,7 @@ export default function SpaceDesignPanel({
   onExhibitItemSave,
   onExhibitItemAutoMatch,
   onWallDesignAutoMatch,
+  onGraphicDesignAutoMatch,
   onLightingDesignAutoMatch,
   onMultimediaDesignAutoMatch,
   matchingDiscipline,
@@ -209,6 +217,10 @@ export default function SpaceDesignPanel({
   savingWallDesignConfig,
   onWallDesignChange,
   onWallDesignSave,
+  graphicDesignConfig,
+  savingGraphicDesignConfig,
+  onGraphicDesignChange,
+  onGraphicDesignSave,
   lightingDesignConfig,
   savingLightingDesignConfig,
   onLightingDesignChange,
@@ -311,6 +323,20 @@ export default function SpaceDesignPanel({
               saving={savingWallDesignConfig}
               onAutoMatch={onWallDesignAutoMatch}
               matching={matchingDiscipline === "wall_design"}
+              canAutoMatch={runModelsConfigured(defaultRunParams)}
+            />
+          )}
+
+          {/* Graphic design menu panel */}
+          {graphicDesignConfig && (
+            <GraphicDesignPanel
+              curationData={curationData}
+              config={graphicDesignConfig}
+              onChange={onGraphicDesignChange}
+              onSave={onGraphicDesignSave}
+              saving={savingGraphicDesignConfig}
+              onAutoMatch={onGraphicDesignAutoMatch}
+              matching={matchingDiscipline === "graphic_design"}
               canAutoMatch={runModelsConfigured(defaultRunParams)}
             />
           )}

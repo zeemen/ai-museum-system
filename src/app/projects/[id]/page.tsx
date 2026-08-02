@@ -42,6 +42,8 @@ import type { ExhibitItemConfig } from "@/lib/exhibitItemOptions";
 import { buildDefaultExhibitItemConfig } from "@/lib/exhibitItemOptions";
 import type { WallDesignConfig } from "@/lib/wallDesignOptions";
 import { buildDefaultWallDesignConfig } from "@/lib/wallDesignOptions";
+import type { GraphicDesignConfig } from "@/lib/graphicDesignOptions";
+import { buildDefaultGraphicDesignConfig } from "@/lib/graphicDesignOptions";
 import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import { buildDefaultCeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
@@ -179,6 +181,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const [matchingDiscipline, setMatchingDiscipline] = useState<string | null>(null);
   const [wallDesignConfig, setWallDesignConfig] = useState<WallDesignConfig | null>(null);
   const [savingWallDesignConfig, setSavingWallDesignConfig] = useState(false);
+  const [graphicDesignConfig, setGraphicDesignConfig] = useState<GraphicDesignConfig | null>(null);
+  const [savingGraphicDesignConfig, setSavingGraphicDesignConfig] = useState(false);
   const [ceilingDesignConfig, setCeilingDesignConfig] = useState<CeilingDesignConfig | null>(null);
   const [savingCeilingDesignConfig, setSavingCeilingDesignConfig] = useState(false);
   const [lightingDesignConfig, setLightingDesignConfig] = useState<LightingDesignConfig | null>(null);
@@ -221,6 +225,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       const archCond        = byStage("arch_condition");
       const exhibitItemOut  = byStage("exhibit_item_config");
       const wallDesignOut      = byStage("wall_design_config");
+      const graphicDesignOut   = byStage("graphic_design_config");
       const ceilingDesignOut   = byStage("ceiling_design_config");
       const lightingDesignOut    = byStage("lighting_design_config");
       const multimediaDesignOut  = byStage("multimedia_design_config");
@@ -338,6 +343,13 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         setWallDesignConfig(wallDesignOut.content as WallDesignConfig);
       } else if (curContent) {
         setWallDesignConfig(buildDefaultWallDesignConfig(curContent));
+      }
+
+      // Graphic design config: load from DB or build default
+      if (graphicDesignOut?.content && !curationJustRegenerated) {
+        setGraphicDesignConfig(graphicDesignOut.content as GraphicDesignConfig);
+      } else if (curContent) {
+        setGraphicDesignConfig(buildDefaultGraphicDesignConfig(curContent));
       }
 
       // Ceiling design config: load from DB or build default
@@ -483,6 +495,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       if (globalStyleDesc.trim()) body.styleDescText = globalStyleDesc.trim();
       if (exhibitItemConfig) body.exhibitConfig = exhibitItemConfig;
       if (wallDesignConfig) body.wallConfig = wallDesignConfig;
+      if (graphicDesignConfig) body.graphicConfig = graphicDesignConfig;
       if (lightingDesignConfig) body.lightingConfig = lightingDesignConfig;
       if (multimediaDesignConfig) body.multimediaConfig = multimediaDesignConfig;
       attachUserModels(body, override ?? null);
@@ -1108,6 +1121,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     runAutoMatch("exhibit_design", exhibitItemConfig?.materials ?? [], setExhibitItemConfig);
   const handleAutoMatchWall = () =>
     runAutoMatch("wall_design", wallDesignConfig?.materials ?? [], setWallDesignConfig);
+  const handleAutoMatchGraphic = () =>
+    runAutoMatch("graphic_design", graphicDesignConfig?.materials ?? [], setGraphicDesignConfig);
   const handleAutoMatchLighting = () =>
     runAutoMatch("lighting_design", lightingDesignConfig?.materials ?? [], setLightingDesignConfig);
   const handleAutoMatchMultimedia = () =>
@@ -1142,6 +1157,21 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       setWallDesignConfig(config);
     } finally {
       setSavingWallDesignConfig(false);
+    }
+  };
+
+  const handleSaveGraphicDesignConfig = async (config: GraphicDesignConfig) => {
+    setSavingGraphicDesignConfig(true);
+    try {
+      const res = await fetch(`/api/projects/${id}/outputs`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ stage: "graphic_design_config", content: config }),
+      });
+      if (!res.ok) throw new Error(await res.text());
+      setGraphicDesignConfig(config);
+    } finally {
+      setSavingGraphicDesignConfig(false);
     }
   };
 
@@ -1627,6 +1657,11 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   savingWallDesignConfig={savingWallDesignConfig}
                   onWallDesignChange={setWallDesignConfig}
                   onWallDesignSave={handleSaveWallDesignConfig}
+                  graphicDesignConfig={graphicDesignConfig}
+                  savingGraphicDesignConfig={savingGraphicDesignConfig}
+                  onGraphicDesignChange={setGraphicDesignConfig}
+                  onGraphicDesignSave={handleSaveGraphicDesignConfig}
+                  onGraphicDesignAutoMatch={handleAutoMatchGraphic}
                   lightingDesignConfig={lightingDesignConfig}
                   savingLightingDesignConfig={savingLightingDesignConfig}
                   onLightingDesignChange={setLightingDesignConfig}
@@ -1661,6 +1696,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                 titleDesign={titleDesignConfig}
                 exhibitConfig={exhibitItemConfig}
                 wallConfig={wallDesignConfig}
+                graphicConfig={graphicDesignConfig}
                 ceilingConfig={ceilingDesignConfig}
                 lightingConfig={lightingDesignConfig}
                 multimediaConfig={multimediaDesignConfig}

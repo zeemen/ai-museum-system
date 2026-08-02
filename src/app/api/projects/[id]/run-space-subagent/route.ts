@@ -11,7 +11,7 @@ export async function POST(
 ) {
   const { id } = await params;
   const body = await req.json();
-  const { disciplineId, areaConfig, spaceCondition, archCondition, styleDescConfig, exhibitConfig, wallConfig, lightingConfig, multimediaConfig, styleDescText } = body;
+  const { disciplineId, areaConfig, spaceCondition, archCondition, styleDescConfig, exhibitConfig, wallConfig, graphicConfig, lightingConfig, multimediaConfig, styleDescText } = body;
 
   if (!disciplineId) {
     return new Response(JSON.stringify({ error: "disciplineId is required." }), {
@@ -24,6 +24,7 @@ export async function POST(
   const disciplineMaterials: UploadedMaterial[] | undefined =
     disciplineId === "exhibit_design" ? exhibitConfig?.materials
     : disciplineId === "wall_design" ? wallConfig?.materials
+    : disciplineId === "graphic_design" ? graphicConfig?.materials
     : disciplineId === "lighting_design" ? lightingConfig?.materials
     : disciplineId === "digital_design" ? multimediaConfig?.materials
     : undefined;

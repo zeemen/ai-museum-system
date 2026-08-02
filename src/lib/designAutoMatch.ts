@@ -16,6 +16,7 @@ import {
 
 import { EXHIBIT_GROUPS, buildDefaultExhibitItemConfig } from "./exhibitItemOptions";
 import { WALL_GROUPS, buildDefaultWallDesignConfig } from "./wallDesignOptions";
+import { GRAPHIC_GROUPS, buildDefaultGraphicDesignConfig } from "./graphicDesignOptions";
 import { LIGHTING_GROUPS, buildDefaultLightingDesignConfig } from "./lightingDesignOptions";
 import { MULTIMEDIA_GROUPS, buildDefaultMultimediaDesignConfig } from "./multimediaDesignOptions";
 import { CEILING_GROUPS, buildDefaultCeilingDesignConfig } from "./ceilingDesignOptions";
@@ -68,6 +69,10 @@ const DESCRIPTORS: Record<string, MatchDescriptor> = {
   wall_design: {
     roleLabel: "展立面（展墙）", logLabel: "展立面", materialsLabel: "展立面参考资料 / 材质样册",
     groups: WALL_GROUPS, buildDefaultConfig: buildDefaultWallDesignConfig,
+  },
+  graphic_design: {
+    roleLabel: "展示平面图形", logLabel: "展示平面", materialsLabel: "平面 / 版式 / VI 参考资料",
+    groups: GRAPHIC_GROUPS, buildDefaultConfig: buildDefaultGraphicDesignConfig,
   },
   lighting_design: {
     roleLabel: "灯光照明", logLabel: "灯光照明", materialsLabel: "灯光 / 点位 / 照明参考资料",

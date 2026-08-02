@@ -12,6 +12,7 @@ import { formatLightingForPrompt, type LightingDesignConfig } from "./lightingDe
 import { formatMultimediaForPrompt, type MultimediaDesignConfig } from "./multimediaDesignOptions";
 import { titleBoardForIntegration, type TitleDesignConfig } from "./titleBoardOptions";
 import { formatPrefaceForPrompt, type PrefaceDesignConfig } from "./prefaceDesignOptions";
+import { formatGraphicForPrompt, type GraphicDesignConfig } from "./graphicDesignOptions";
 
 // ─── Camera angle & aspect ratio options ──────────────────────────────────────
 
@@ -55,9 +56,9 @@ export interface PromptComponents {
   layoutContent:     string; // 6 布展内容 (01 布展大纲)
   titleBoard:        string; // 7 (子)分区标题板 (05，带引号)
   // 8–12：06 展示设计。每段 = 菜单选项 + 该学科子 Agent 的专项文本（见 designSegment）。
-  // 段 10「展平面设计」缺位：graphic_design 未进 DISPLAY_DISCIPLINES，面板也未挂载。
   wallDesign:        string; // 8  展(墙)立面设计 (06 wall_design)
   exhibitDesign:     string; // 9  展品展项陈列设计 (06 exhibit_design)
+  graphicDesign:     string; // 10 展示平面设计 (06 graphic_design)
   multimediaDesign:  string; // 11 数字多媒体展项设计 (06 digital_design)
   lighting:          string; // 12 部分灯光照明设计 (06 lighting_design)
   cameraAngle:       string; // 13 镜头视角
@@ -91,6 +92,7 @@ export interface DesignConfigs {
   titleDesign:      TitleDesignConfig | null;
   exhibitConfig:    ExhibitItemConfig | null;
   wallConfig:       WallDesignConfig | null;
+  graphicConfig:    GraphicDesignConfig | null;
   ceilingConfig:    CeilingDesignConfig | null;
   lightingConfig:   LightingDesignConfig | null;
   multimediaConfig: MultimediaDesignConfig | null;
@@ -109,6 +111,7 @@ export const DISCIPLINE_CHIPS = [
   { discipline: "master_design",   label: "总体", colorOn: "bg-slate-500/20 border-slate-500/40 text-slate-300",   colorOff: "bg-white/3 border-white/8 text-gray-700" },
   { discipline: "exhibit_design",  label: "展品", colorOn: "bg-purple-500/20 border-purple-500/40 text-purple-300", colorOff: "bg-white/3 border-white/8 text-gray-700" },
   { discipline: "wall_design",     label: "立面", colorOn: "bg-amber-500/20 border-amber-500/40 text-amber-300",   colorOff: "bg-white/3 border-white/8 text-gray-700" },
+  { discipline: "graphic_design", label: "平面", colorOn: "bg-rose-500/20 border-rose-500/40 text-rose-300",     colorOff: "bg-white/3 border-white/8 text-gray-700" },
   { discipline: "lighting_design", label: "灯光", colorOn: "bg-yellow-500/20 border-yellow-500/40 text-yellow-300",colorOff: "bg-white/3 border-white/8 text-gray-700" },
   { discipline: "digital_design",  label: "多媒", colorOn: "bg-cyan-500/20 border-cyan-500/40 text-cyan-300",      colorOff: "bg-white/3 border-white/8 text-gray-700" },
 ] as const;
@@ -258,6 +261,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
   const waState = cfgSp(configs.wallConfig,       area.id, unit.id, effSp.id);
   // 顶部设计只划分到单元：单元下各组共享单元的顶部设计（延续不单独配置）。
   const ceState = configs.ceilingConfig?.areas?.[area.id]?.units?.[unit.id];
+  const grState = cfgSp(configs.graphicConfig,    area.id, unit.id, effSp.id);
   const liState = cfgSp(configs.lightingConfig,   area.id, unit.id, effSp.id);
   const mmState = cfgSp(configs.multimediaConfig, area.id, unit.id, effSp.id);
 
@@ -275,6 +279,8 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
                                      disciplineText(spaceOut, "wall_design", area.id, unit.id, effSp.id)),
     exhibitDesign:     designSegment(exState ? formatExhibitForPrompt(exState) : "",
                                      disciplineText(spaceOut, "exhibit_design", area.id, unit.id, effSp.id)),
+    graphicDesign:     designSegment(grState ? formatGraphicForPrompt(grState) : "",
+                                     disciplineText(spaceOut, "graphic_design", area.id, unit.id, effSp.id)),
     // 学科 id 是 digital_design，配置叫 multimediaConfig——两边命名历史不同。
     multimediaDesign:  designSegment(mmState ? formatMultimediaForPrompt(mmState) : "",
                                      disciplineText(spaceOut, "digital_design", area.id, unit.id, effSp.id)),
@@ -302,6 +308,7 @@ export const STRUCTURED_PARTS: { key: keyof PromptComponents; label: string }[] 
   { key: "titleBoard",        label: "分区标题板" },
   { key: "wallDesign",        label: "展墙立面设计" },
   { key: "exhibitDesign",     label: "展品展项陈列设计" },
+  { key: "graphicDesign",     label: "展示平面设计" },
   { key: "multimediaDesign",  label: "数字多媒体展项设计" },
   { key: "lighting",          label: "灯光照明设计" },
   { key: "cameraAngle",       label: "镜头视角" },
@@ -379,6 +386,7 @@ export function hasConfigDiscipline(c: PromptComponents, discipline: string): bo
     case "master_design":  return !!c.buildingStructure;
     case "exhibit_design": return !!c.exhibitDesign;
     case "wall_design":    return !!c.wallDesign;
+    case "graphic_design": return !!c.graphicDesign;
     case "lighting_design":return !!c.lighting;
     case "digital_design": return !!c.multimediaDesign;
     default:               return false;

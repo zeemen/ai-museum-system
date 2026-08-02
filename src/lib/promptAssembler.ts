@@ -11,6 +11,7 @@ import { formatCeilingForPrompt, type CeilingDesignConfig } from "./ceilingDesig
 import { formatLightingForPrompt, type LightingDesignConfig } from "./lightingDesignOptions";
 import { formatMultimediaForPrompt, type MultimediaDesignConfig } from "./multimediaDesignOptions";
 import { titleBoardForIntegration, type TitleDesignConfig } from "./titleBoardOptions";
+import { formatPrefaceForPrompt, type PrefaceDesignConfig } from "./prefaceDesignOptions";
 
 // ─── Camera angle & aspect ratio options ──────────────────────────────────────
 
@@ -42,11 +43,12 @@ export type CameraAngleId = typeof CAMERA_ANGLES[number]["id"];
 
 // ─── Interfaces ────────────────────────────────────────────────────────────────
 
-// 组效果图（结构化）prompt 的固定 15 段结构，来源见注释。
+// 组效果图（结构化）prompt 的固定 16 段结构，来源见注释。
 export interface PromptComponents {
   areaCategory:      string; // 1 部分类型 (03)
   areaSubtype:       string; // 2 主题分类 (03)
   buildingStructure: string; // 3 建筑空间结构 (02)
+  prefaceDesign:     string; // 3a 序厅设计 (04) — 仅序厅所在部分非空
   ceilingDesign:     string; // 3b 顶部设计 (05 顶部造型库)
   styleType:         string; // 4 展示风格类型 (03)
   contentOutline:    string; // 5 内容文字描述 (01 内容大纲)
@@ -80,9 +82,10 @@ export interface PromptComponentsBilingual {
   styleEn:    string;
 }
 
-/** 03 展示风格 + 04 展示设计五个子 agent 的持久化配置集合。 */
+/** 03 展示风格 + 04 序厅设计 + 05 标题板 + 06 展示设计五个子 agent 的持久化配置集合。 */
 export interface DesignConfigs {
   exhibitionStyle:  ExhibitionStyleConfig | null;
+  prefaceDesign:    PrefaceDesignConfig | null;
   titleDesign:      TitleDesignConfig | null;
   exhibitConfig:    ExhibitItemConfig | null;
   wallConfig:       WallDesignConfig | null;
@@ -92,7 +95,7 @@ export interface DesignConfigs {
 }
 
 // 网格仅提供出图渲染控制（镜头/分辨率/画幅）作为可手动覆盖项；
-// 其余 12 段（部分类型/主题分类/建筑空间/风格/内容/布展/标题板/四类设计+灯光）
+// 其余各段（部分类型/主题分类/建筑空间/序厅设计/风格/内容/布展/标题板/四类设计+灯光）
 // 由 buildBaseComponents 按来源自动整合，并交由 AI 合成优化，不在网格中编辑。
 export const COMPONENT_META: { key: keyof PromptComponents; label: string }[] = [
   { key: "cameraAngle", label: "镜头视角" },
@@ -169,6 +172,16 @@ export interface BuildBaseParams {
   cameraAngle:   CameraAngleId;
   resolution:    string;
   aspectRatio:   string;
+  /**
+   * 本部分是否就是序厅。04 序厅设计是全局单份配置（描述 curationData.areas[0]），
+   * 不像 06 那样按部分/单元/组下钻，所以由调用方判定，避免把序厅立意灌进每个展区。
+   */
+  isPrefaceArea?: boolean;
+}
+
+/** 序厅 = 大纲的首个部分，全库沿用此约定（见 prefaceAdvisor.ts）。 */
+export function isPrefaceArea(curationData: CurationData | null | undefined, areaId: string): boolean {
+  return (curationData?.areas?.[0]?.id ?? null) === areaId;
 }
 
 export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBilingual {
@@ -196,7 +209,12 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     trim(spMaster || areaMaster, 150),
   ].filter(Boolean).join("；");
 
-  // 04 展示设计：五个子 agent 的组配置 → format*ForPrompt（菜单+自定义）。
+  // 04 序厅设计：全局单份配置，只灌给序厅本身——其余展区带上序厅立意只会跑偏。
+  const prefaceDesign = params.isPrefaceArea && configs.prefaceDesign
+    ? formatPrefaceForPrompt(configs.prefaceDesign)
+    : "";
+
+  // 06 展示设计：五个子 agent 的组配置 → format*ForPrompt（菜单+自定义）。
   const exState = cfgSp(configs.exhibitConfig,    area.id, unit.id, effSp.id);
   const waState = cfgSp(configs.wallConfig,       area.id, unit.id, effSp.id);
   // 顶部设计只划分到单元：单元下各组共享单元的顶部设计（延续不单独配置）。
@@ -208,6 +226,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     areaCategory:      category,
     areaSubtype:       subtype,
     buildingStructure,
+    prefaceDesign,
     ceilingDesign:     ceState ? formatCeilingForPrompt(ceState) : "",
     styleType,
     contentOutline:    trim(effSp.contentOutline ?? "", 200),
@@ -228,11 +247,12 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
 
 // ─── Main assembler ───────────────────────────────────────────────────────────
 
-/** 组效果图（结构化）prompt 的固定 15 段顺序与中文标签。 */
+/** 组效果图（结构化）prompt 的固定段顺序与中文标签——提示词里的结构说明也由此推导。 */
 export const STRUCTURED_PARTS: { key: keyof PromptComponents; label: string }[] = [
   { key: "areaCategory",      label: "部分类型" },
   { key: "areaSubtype",       label: "主题分类" },
   { key: "buildingStructure", label: "建筑空间结构" },
+  { key: "prefaceDesign",     label: "序厅设计" },
   { key: "ceilingDesign",     label: "顶部设计" },
   { key: "styleType",         label: "展示风格类型" },
   { key: "contentOutline",    label: "内容描述" },
@@ -247,7 +267,7 @@ export const STRUCTURED_PARTS: { key: keyof PromptComponents; label: string }[] 
   { key: "aspectRatio",       label: "画面比例" },
 ];
 
-/** 按 15 段固定结构拼接为结构化中文提示词（空段跳过）。 */
+/** 按固定段顺序拼接为结构化中文提示词（空段跳过）。 */
 export function assemblePromptComponents(c: PromptComponents): string {
   return STRUCTURED_PARTS
     .map(({ key, label }) => {

@@ -6,6 +6,7 @@ import type { ArchConditionConfig } from "@/lib/archConditionOptions";
 import type { AreaSizeConfig } from "@/lib/areaSizeTypes";
 import type { ExhibitionStyleConfig } from "@/lib/exhibitionStyleOptions";
 import type { TitleDesignConfig } from "@/lib/titleBoardOptions";
+import type { PrefaceDesignConfig } from "@/lib/prefaceDesignOptions";
 import type { ExhibitItemConfig } from "@/lib/exhibitItemOptions";
 import type { WallDesignConfig } from "@/lib/wallDesignOptions";
 import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
@@ -16,7 +17,7 @@ import { RENDER_PLATFORMS, PLATFORM_LABELS } from "@/lib/renderPlatforms";
 import { effectiveSubPartitions, type EffectiveSubPartition } from "@/lib/effectiveSubPartitions";
 import {
   CAMERA_ANGLES, ASPECT_RATIOS, RESOLUTIONS, DISCIPLINE_CHIPS, COMPONENT_META,
-  assemblePromptComponents, buildBaseComponents, hasConfigDiscipline,
+  assemblePromptComponents, buildBaseComponents, isPrefaceArea, hasConfigDiscipline,
   type CameraAngleId, type ResolutionId, type PromptComponents, type DesignConfigs, type SpaceOut,
 } from "@/lib/promptAssembler";
 import type { CurationArea, CurationData, CurationUnit } from "@/lib/curationTypes";
@@ -34,6 +35,7 @@ interface PromptIntegrationPanelProps {
   museumType:        string;
   // 03 + 04 持久化配置
   exhibitionStyle:   ExhibitionStyleConfig | null;
+  prefaceDesign:     PrefaceDesignConfig | null;
   titleDesign:       TitleDesignConfig | null;
   exhibitConfig:     ExhibitItemConfig | null;
   wallConfig:        WallDesignConfig | null;
@@ -304,7 +306,7 @@ function SpSynthBlock({ result }: { result: SpSynthResult }) {
 // ─── Sub-partition editor block ────────────────────────────────────────────────
 
 function SpBlock({
-  area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs,
+  area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, isPreface,
   globalCameraAngle, globalResolution, globalAspectRatio,
   override, onOverrideChange,
   canSynth, synthResult, synthRunning, synthStreaming, onSynth,
@@ -315,6 +317,8 @@ function SpBlock({
   areaConfig: AreaSizeConfig | null;
   museumType: string;
   configs: DesignConfigs;
+  /** 本部分是否为序厅——决定 04 序厅设计段是否参与拼接。 */
+  isPreface: boolean;
   globalCameraAngle: CameraAngleId;
   globalResolution: ResolutionId;
   globalAspectRatio: string;
@@ -331,9 +335,10 @@ function SpBlock({
   const { components: base } = useMemo(() =>
     buildBaseComponents({
       area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs,
+      isPrefaceArea: isPreface,
       cameraAngle: globalCameraAngle, resolution: globalResolution, aspectRatio: globalAspectRatio,
     }),
-    [area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, globalCameraAngle, globalResolution, globalAspectRatio]
+    [area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, isPreface, globalCameraAngle, globalResolution, globalAspectRatio]
   );
 
   const merged: PromptComponents = { ...base, ...override };
@@ -460,7 +465,7 @@ function SpBlock({
 
 export default function PromptIntegrationPanel({
   curationData, spaceOut, archCondition, areaConfig, museumType,
-  exhibitionStyle, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
+  exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
   canSynth = false, synthOut = {}, synthRunningKey = null, synthStreaming = "",
   onSynthSp, onSynthAll,
 }: PromptIntegrationPanelProps) {
@@ -474,8 +479,8 @@ export default function PromptIntegrationPanel({
   const areas: CurationArea[] = useMemo(() => curationData?.areas ?? [], [curationData]);
 
   const configs: DesignConfigs = useMemo(() => ({
-    exhibitionStyle, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
-  }), [exhibitionStyle, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig]);
+    exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig,
+  }), [exhibitionStyle, prefaceDesign, titleDesign, exhibitConfig, wallConfig, ceilingConfig, lightingConfig, multimediaConfig]);
 
   const spCount = useMemo(() =>
     areas.reduce((s: number, a) =>
@@ -498,6 +503,7 @@ export default function PromptIntegrationPanel({
           const key = `${area.id}/${unit.id}/${effSp.id}`;
           const { components } = buildBaseComponents({
             area, unit, effSp, spaceOut: spaceOut ?? {}, archCondition, areaConfig, museumType, configs,
+            isPrefaceArea: isPrefaceArea(curationData, area.id),
             cameraAngle: globalCameraAngle, resolution: globalResolution, aspectRatio: globalAspectRatio,
           });
           const merged = { ...components, ...(spOverrides[key] ?? {}) };
@@ -672,6 +678,7 @@ export default function PromptIntegrationPanel({
                                       areaConfig={areaConfig}
                                       museumType={museumType}
                                       configs={configs}
+                                      isPreface={isPrefaceArea(curationData, area.id)}
                                       globalCameraAngle={globalCameraAngle}
                                       globalResolution={globalResolution}
                                       globalAspectRatio={globalAspectRatio}

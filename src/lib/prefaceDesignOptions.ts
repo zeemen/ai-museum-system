@@ -150,6 +150,33 @@ export function buildDefaultPrefaceDesignConfig(_curationData: CurationData | nu
   };
 }
 
+/**
+ * 07 Prompt 集成用的「序厅设计」段：只保留 04 独有的决策。
+ *
+ * 刻意不复用 buildPrefacePrompt——那是序厅整体效果图的完整提示词，尾部带
+ * 「广角 / 4K 超清 / 真实摄影质感」一类渲染套话，而 07 已有独立的镜头视角、
+ * 画面分辨率、画面比例三段，两边都写只会互相打架。建筑条件与风格调性也已分别
+ * 由 02、03 两段带入，这里不重复。
+ *
+ * 只对序厅所在部分（curationData.areas[0]）生效，其余部分为空段自动跳过。
+ */
+export function formatPrefaceForPrompt(config: PrefaceDesignConfig): string {
+  const ty = findPrefaceType(config.type);
+  const le = find(LIGHT_ENV, config.lightEnv);
+  const sl = find(SIGHTLINE_FOCUS, config.sightline);
+  const hc = find(HEIGHT_COMP, config.heightComp);
+
+  return [
+    config.oneLine?.trim() ? `核心立意「${config.oneLine.trim()}」` : "",
+    ty ? `序厅类型${ty.label}（${ty.cn}）` : "",
+    hc ? `层高策略${hc.cn}` : "",
+    sl ? `视线第一焦点${sl.cn}` : "",
+    config.focalWall?.trim() ? `主形象墙：${config.focalWall.trim()}` : "",
+    le ? `光环境${le.cn}` : "",
+    config.custom?.trim() ?? "",
+  ].filter(Boolean).join("；");
+}
+
 const MJ_SUFFIX = " --ar 16:9 --v 6.1 --style raw";
 
 const truncTxt = (s: string | undefined, max: number): string =>

@@ -1657,6 +1657,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                 areaConfig={areaConfig}
                 museumType={projectData?.type ?? "博物馆展厅"}
                 exhibitionStyle={exhibitionStyle}
+                prefaceDesign={prefaceDesignConfig}
                 titleDesign={titleDesignConfig}
                 exhibitConfig={exhibitItemConfig}
                 wallConfig={wallDesignConfig}

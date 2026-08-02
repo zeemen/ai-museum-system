@@ -4,7 +4,9 @@ import { effectiveSubPartitions } from "./effectiveSubPartitions";
 import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 import {
   buildBaseComponents,
+  isPrefaceArea,
   assemblePromptComponents,
+  STRUCTURED_PARTS,
   assembleEnBase,
   CAMERA_ANGLES,
   type CameraAngleId,
@@ -20,6 +22,7 @@ import type { WallDesignConfig } from "./wallDesignOptions";
 import type { CeilingDesignConfig } from "./ceilingDesignOptions";
 import type { LightingDesignConfig } from "./lightingDesignOptions";
 import type { MultimediaDesignConfig } from "./multimediaDesignOptions";
+import type { PrefaceDesignConfig } from "./prefaceDesignOptions";
 import { PROMPT_INTEGRATION_EXPERT_SKILL, NEG_DEFAULT } from "./promptIntegrationSkill";
 import {
   loadPlatformSkill,
@@ -90,6 +93,7 @@ export function spKey(areaId: string, unitId: string, spId: string): string {
 export function loadConfigs(projectId: string): DesignConfigs {
   return {
     exhibitionStyle: (db.getOutput(projectId, "exhibition_style")?.content as ExhibitionStyleConfig | undefined) ?? null,
+    prefaceDesign: (db.getOutput(projectId, "preface_design_config")?.content as PrefaceDesignConfig | undefined) ?? null,
     titleDesign: (db.getOutput(projectId, "title_design_config")?.content as TitleDesignConfig | undefined) ?? null,
     exhibitConfig: (db.getOutput(projectId, "exhibit_item_config")?.content as ExhibitItemConfig | undefined) ?? null,
     wallConfig: (db.getOutput(projectId, "wall_design_config")?.content as WallDesignConfig | undefined) ?? null,
@@ -107,10 +111,17 @@ function templateEngines(cnBlock: string, enBase: string): SpEngines {
   };
 }
 
-/** 15 段设计要素——四个平台调用与统筹调用共用同一份素材，只有末尾任务不同。 */
+/**
+ * 结构化设计要素——四个平台调用与统筹调用共用同一份素材，只有末尾任务不同。
+ *
+ * 段名从 STRUCTURED_PARTS 推导，不再手写：原先那份手写清单已经和实际拼接漂开了
+ * （列了并不存在的「展平面设计」，又漏掉了「顶部设计」）。
+ */
 function buildElementsBlock(spTitle: string, cnBlock: string, enBase: string, aspectRatio: string): string {
-  return `下面是组「${spTitle}」按固定结构整合的全部设计要素，15 段结构为：
-部分类型 + 主题分类 + 建筑空间结构 + 展示风格类型 + 内容描述 + 布展内容 + 分区标题板 + 展墙立面设计 + 展品展项陈列设计 + 展平面设计 + 数字多媒体展项设计 + 灯光照明设计 + 镜头视角 + 画面分辨率 + 画面比例。
+  const structure = STRUCTURED_PARTS.map((p) => p.label).join(" + ");
+  return `下面是组「${spTitle}」按固定结构整合的全部设计要素，${STRUCTURED_PARTS.length} 段结构为：
+${structure}。
+（其中「序厅设计」仅序厅所在部分有；空段已自动省略，未出现即表示该项无配置。）
 画面比例 = ${aspectRatio}。
 
 【按结构整合的中文要素（各段以【…】标注）】
@@ -137,7 +148,7 @@ function buildPlatformPrompt(
   return `${buildElementsBlock(spTitle, cnBlock, enBase, aspectRatio)}
 
 【任务】严格按你在 skill 中掌握的 ${PLATFORM_LABELS[platform]} 写法，把以上要素改写成该平台最优的一条效果图提示词。
-要求：完整保留 15 段的信息，不得遗漏风格/展项/灯光/镜头/画幅；分区标题板文字必须带双引号原样保留。
+要求：完整保留上述各段的信息，不得遗漏风格/展项/灯光/镜头/画幅；分区标题板文字必须带双引号原样保留。
 【输出】只输出提示词正文本身。不要解释、不要前后缀说明、不要 Markdown 代码块、不要重复标题。`;
 }
 
@@ -145,7 +156,7 @@ function buildPlatformPrompt(
 function buildOverviewPrompt(spTitle: string, cnBlock: string, enBase: string, aspectRatio: string): string {
   return `${buildElementsBlock(spTitle, cnBlock, enBase, aspectRatio)}
 
-（这 15 段映射到你「七层结构」的：空间锚定/布局动线/展陈主体/材质肌理/照明氛围/视角构图/输出规格。）
+（这些段映射到你「七层结构」的：空间锚定/布局动线/展陈主体/材质肌理/照明氛围/视角构图/输出规格。）
 
 【任务】不要产出任何具体平台的提示词（那部分另有专门流程）。只做三件事：写出中文完整结构化提示词、推荐首选平台并给一句理由、给出适配的英文负向词。按【输出契约】只返回 JSON。`;
 }
@@ -364,10 +375,11 @@ export async function runPromptSubPartition(
 
   const { components, styleEn } = buildBaseComponents({
     area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, cameraAngle, resolution, aspectRatio,
+    isPrefaceArea: isPrefaceArea(curationData, area.id),
   });
   const deterministicCn = assemblePromptComponents(components);
   const enBase = assembleEnBase(components, styleEn);
-  emit("log", `[${effSp.title}] 已整合 02/03/04 要素`);
+  emit("log", `[${effSp.title}] 已整合 01/02/03/05/06 要素${components.prefaceDesign ? " + 04 序厅设计" : ""}`);
 
   const keys = db.getApiKeys();
   const override = params.modelOverride;

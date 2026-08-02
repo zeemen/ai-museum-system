@@ -6,6 +6,7 @@ import {
   type SwatchOption, type MotifOption,
 } from "./titleBoardData";
 import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
+import { normalizeRenderPlatform } from "./renderPlatforms";
 
 export {
   CRAFT_TITLE, MAT_PANEL, MOUNT, FONT_TITLE, BODY_FONTS, LAYOUT, DECOR,
@@ -342,8 +343,9 @@ export function buildSeriesPrompt(curationData: CurationData | null | undefined,
 }
 
 /** 引擎后缀：仅 MJ 追加（--ar 已含于 prompt 末尾）。 */
+/** 只有 Midjourney 需要参数后缀；其余三家由 07 的平台 skill 各自处理格式。 */
 export function engineSuffix(en: string, tool: string): string {
-  return tool === "mj" ? en + MJ_SUFFIX : en;
+  return normalizeRenderPlatform(tool) === "midjourney" ? en + MJ_SUFFIX : en;
 }
 
 // ── 一致性检查（三级分设、同级一致） ──────────────────────────────────────────

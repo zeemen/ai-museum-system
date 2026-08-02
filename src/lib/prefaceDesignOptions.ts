@@ -4,6 +4,7 @@
 // 序厅在 02「展示空间·各部分建筑条件」里的完整建筑数据（层高 + 顶/地/窗/垂直 + 平面尺寸）沿用进本阶段。
 import { formatArchConditionForPrompt, type AreaArchConditionState } from "./archConditionOptions";
 import type { CurationArea, CurationData } from "./curationTypes";
+import { normalizeRenderPlatform } from "./renderPlatforms";
 
 // ── 7 种序厅类型（空间叙事模型，含馆类型适配） ─────────────────────────────────
 export interface PrefaceTypeOption {
@@ -96,12 +97,8 @@ export const MUSEUM_TYPE_RECO: { key: string; types: string[] }[] = [
 ];
 
 // 出图引擎
-export const PREFACE_TOOLS: { id: string; label: string }[] = [
-  { id: "mj", label: "Midjourney" },
-  { id: "jimeng", label: "即梦" },
-  { id: "sd", label: "Stable Diffusion" },
-  { id: "nano", label: "Nano Banana" },
-];
+/** 全产品统一为四平台，见 renderPlatforms.ts。 */
+export { PLATFORM_OPTIONS as PREFACE_TOOLS } from "./renderPlatforms";
 
 // ── 配置类型 ──────────────────────────────────────────────────────────────────
 export interface PrefaceDesignConfig {
@@ -227,6 +224,6 @@ export function buildPrefacePrompt(
     "a single absolute focal point, restrained negative space, cinematic lighting, museum architectural photography, wide angle, 1-2 human figures for scale, soft depth of field, 4K ultra-detailed, photoreal",
   ].filter(Boolean);
 
-  const en = config.tool === "mj" ? enArr.join(", ") + MJ_SUFFIX : enArr.join(", ");
+  const en = normalizeRenderPlatform(config.tool) === "midjourney" ? enArr.join(", ") + MJ_SUFFIX : enArr.join(", ");
   return { cn: cnArr.join("，"), en };
 }

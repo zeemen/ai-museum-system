@@ -160,12 +160,8 @@ export const LEVEL_OPTIONS: { id: "1" | "2" | "3"; label: string }[] = [
   { id: "1", label: "1 级（仅部分）" },
 ];
 
-export const AI_TOOLS: { id: string; label: string }[] = [
-  { id: "mj",    label: "Midjourney" },
-  { id: "sd",    label: "Stable Diffusion / Flux" },
-  { id: "jm",    label: "即梦" },
-  { id: "dalle", label: "DALL·E 3" },
-];
+/** 全产品统一为四平台，见 renderPlatforms.ts。这里只做转发，不再自维护一套 id。 */
+export { PLATFORM_OPTIONS as AI_TOOLS } from "./renderPlatforms";
 
 // 尺寸（米 [w,h]）与立体字高度（mm）默认值，全馆统一阶梯
 export const SIZE_DEFAULTS: Record<"part" | "unit" | "group", [number, number]> = {

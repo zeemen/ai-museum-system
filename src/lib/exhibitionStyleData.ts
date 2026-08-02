@@ -1,3 +1,4 @@
+import { PLATFORM_OPTIONS } from "./renderPlatforms";
 // Client-safe — no server imports
 //
 // 部分智能风格匹配 · 数据层
@@ -392,12 +393,9 @@ export const CONTENT_ENHANCERS: ContentEnhancer[] = [
 ];
 
 export interface ToolOption { id: string; cn: string; }
-export const TOOL_OPTIONS: ToolOption[] = [
-  { id: "mj", cn: "Midjourney" },
-  { id: "sd", cn: "SD / Flux" },
-  { id: "jm", cn: "即梦" },
-  { id: "dalle", cn: "DALL·E 3" },
-];
+/** 全产品统一为四平台，见 renderPlatforms.ts。 */
+export const TOOL_OPTIONS: ToolOption[] =
+  PLATFORM_OPTIONS.map((p) => ({ id: p.id, cn: p.label }));
 
 export const NEGATIVE_PROMPT =
   "low quality, blurry, cluttered, distorted perspective, fake materials, oversaturated, generic stock interior, decorative kitsch, watermark, deformed people, floating objects, impossible geometry, fake CGI feeling, AI artifacts";

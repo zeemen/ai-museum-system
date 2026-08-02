@@ -16,6 +16,7 @@ import {
   type StyleCategory,
   type StyleSubtype,
 } from "./exhibitionStyleData";
+import { normalizeRenderPlatform } from "./renderPlatforms";
 
 // Re-export data symbols so consumers只需依赖本模块。
 export {
@@ -201,7 +202,7 @@ export function buildStylePrompt(zone: ZoneStyleState, tool: string, contentText
 
   const cn = `【通用风格】\n${cnA.join("，")}${cnB.length ? `\n\n【内容专属】\n${cnB.join("，")}` : ""}`;
   let en = `[General Style]\n${enA.join(", ")}${enB.length ? `\n\n[Content-Specific]\n${enB.join(", ")}` : ""}`;
-  if (tool === "mj") en += " --ar 16:9 --style raw --stylize 200 --v 6.1";
+  if (normalizeRenderPlatform(tool) === "midjourney") en += " --ar 16:9 --style raw --stylize 200 --v 6.1";
   return { cn, en };
 }
 

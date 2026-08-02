@@ -141,8 +141,8 @@ function areaContent(spaceOut: SpaceOut, disc: string, areaId: string): string {
 /** 06 专项子 Agent 文本注入长度上限（组级 ≥100 字，取其要点即可）。 */
 const AGENT_TEXT_MAX = 180;
 
-/** 该组最具体的一级专项文本：组 → 单元 → 部分。 */
-function disciplineText(spaceOut: SpaceOut, disc: string, areaId: string, unitId: string, spId: string): string {
+/** 该组最具体的一级专项文本：组 → 单元 → 部分。06 面板的一致性校验也复用此回落。 */
+export function disciplineText(spaceOut: SpaceOut, disc: string, areaId: string, unitId: string, spId: string): string {
   return spContent(spaceOut, disc, areaId, unitId, spId)
     || unitContent(spaceOut, disc, areaId, unitId)
     || areaContent(spaceOut, disc, areaId);

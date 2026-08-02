@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useMemo } from "react";
 import {
   Sparkles, RefreshCw, ChevronDown, ChevronRight, Loader2,
   CheckCircle2, AlertCircle, Settings2, Play
@@ -16,6 +16,8 @@ import CeilingDesignPanel from "@/components/CeilingDesignPanel";
 import type { ExhibitItemConfig } from "@/lib/exhibitItemOptions";
 import type { WallDesignConfig } from "@/lib/wallDesignOptions";
 import type { GraphicDesignConfig } from "@/lib/graphicDesignOptions";
+import type { ExhibitionStyleConfig } from "@/lib/exhibitionStyleOptions";
+import { runDisplayConsistencyChecks } from "@/lib/displayConsistency";
 import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
@@ -70,6 +72,8 @@ interface SpaceDesignPanelProps {
   onMultimediaDesignChange: (config: MultimediaDesignConfig) => void;
   onMultimediaDesignSave: (config: MultimediaDesignConfig) => Promise<void>;
   archCondition?: { areas?: Record<string, { ceilingH?: number }> } | null;
+  /** 03 展示风格，仅用于顶部造型的馆类型校验；未配则跳过该条。 */
+  exhibitionStyle?: ExhibitionStyleConfig | null;
   ceilingDesignConfig: CeilingDesignConfig | null;
   savingCeilingDesignConfig: boolean;
   onCeilingDesignChange: (config: CeilingDesignConfig) => void;
@@ -230,6 +234,7 @@ export default function SpaceDesignPanel({
   onMultimediaDesignChange,
   onMultimediaDesignSave,
   archCondition,
+  exhibitionStyle,
   ceilingDesignConfig,
   savingCeilingDesignConfig,
   onCeilingDesignChange,
@@ -243,6 +248,21 @@ export default function SpaceDesignPanel({
   const [showOverride, setShowOverride]          = useState<Record<string, boolean>>({});
 
   const curationAreas: CurationArea[] = curationData?.areas ?? [];
+
+  // 跨模块一致性：只提示不拦截，判断权留给设计师。
+  const checks = useMemo(
+    () => runDisplayConsistencyChecks({
+      curationData, spaceOut: (spaceOut ?? {}) as never, archCondition, exhibitionStyle,
+      ceilingConfig: ceilingDesignConfig,
+      configs: {
+        exhibitConfig: exhibitItemConfig, wallConfig: wallDesignConfig,
+        graphicConfig: graphicDesignConfig, multimediaConfig: multimediaDesignConfig,
+        lightingConfig: lightingDesignConfig,
+      },
+    }),
+    [curationData, spaceOut, archCondition, exhibitionStyle, ceilingDesignConfig,
+     exhibitItemConfig, wallDesignConfig, graphicDesignConfig, multimediaDesignConfig, lightingDesignConfig]
+  );
   const discipline = DISPLAY_DISCIPLINES.find(d => d.id === activeDiscipline)!;
   const colorCls   = DISCIPLINE_COLORS[discipline.color];
 
@@ -299,6 +319,27 @@ export default function SpaceDesignPanel({
 
       {curationData && (
         <>
+          {/* 跨模块一致性检查 —— 只提示不拦截 */}
+          {checks.length > 0 && (
+            <div className="rounded-xl border border-white/10 p-4 flex flex-col gap-1.5">
+              <span className="text-sm font-bold text-white mb-1">跨模块一致性检查</span>
+              {checks.map((c, i) => (
+                <div key={i} className="flex items-start gap-2 text-[13px]">
+                  {c.level === "ok"
+                    ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400 flex-shrink-0 mt-0.5" />
+                    : <AlertCircle className={`h-3.5 w-3.5 flex-shrink-0 mt-0.5 ${
+                        c.level === "bad" ? "text-rose-400" : "text-amber-400"}`} />}
+                  <div className="flex flex-col">
+                    <span className={
+                      c.level === "ok" ? "text-gray-200"
+                      : c.level === "bad" ? "text-rose-400" : "text-amber-400"}>{c.title}</span>
+                    {c.detail && <span className="text-[12px] text-gray-400">{c.detail}</span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Exhibit items menu panel */}
           {exhibitItemConfig && (
             <ExhibitItemPanel

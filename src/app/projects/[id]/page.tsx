@@ -1671,6 +1671,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   onMultimediaDesignChange={setMultimediaDesignConfig}
                   onMultimediaDesignSave={handleSaveMultimediaDesignConfig}
                   archCondition={archCondition}
+                  exhibitionStyle={exhibitionStyle}
                   ceilingDesignConfig={ceilingDesignConfig}
                   savingCeilingDesignConfig={savingCeilingDesignConfig}
                   onCeilingDesignChange={setCeilingDesignConfig}

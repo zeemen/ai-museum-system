@@ -541,6 +541,9 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     setSynthRunningKey(key);
     setSynthStreaming("");
     setLogs(prev => [...prev, `[${key}] Prompt 合成启动...`]);
+    // 供「全项目 AI 合成」汇总：批量跑几十个组时，失败不能只躺在日志里滚过去。
+    let succeeded = false;
+    let failure: string | undefined;
     try {
       const body: Record<string, unknown> = { areaId, unitId, spId, cameraAngle, resolution, aspectRatio };
       attachUserModels(body, runParams);
@@ -570,8 +573,10 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           else if (event.type === "done") {
             setSynthOut(p => ({ ...p, [event.key as string]: event.spOutput as SpSynthResult }));
             setLogs(p => [...p, `[${key}] 合成完成`]);
+            succeeded = true;
           } else if (event.type === "error") {
             setLogs(p => [...p, `[${key}] 失败: ${event.msg}`]);
+            failure = String(event.msg);
             stop = true; break;
           }
         }
@@ -579,21 +584,47 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setLogs(p => [...p, `[${key}] 错误: ${msg}`]);
+      failure = msg;
     } finally {
       setSynthRunningKey(null);
       setSynthStreaming("");
     }
+
+    return { key, ok: succeeded, error: failure };
   };
 
   const handleSynthAll = async (cameraAngle: CameraAngleId, resolution: ResolutionId, aspectRatio: string) => {
     const areas: CurationArea[] = curationOut?.areas ?? [];
-    for (const a of areas) {
-      for (const u of (a.units ?? [])) {
-        for (const sp of effectiveSubPartitions(u)) {
-          await runSpSynthSSE(a.id, u.id, sp.id, cameraAngle, resolution, aspectRatio);
-        }
-      }
+    const targets = areas.flatMap(a =>
+      (a.units ?? []).flatMap(u =>
+        effectiveSubPartitions(u).map(sp => ({ areaId: a.id, unitId: u.id, spId: sp.id }))
+      )
+    );
+
+    if (targets.length === 0) return;
+    setLogs(p => [...p, `全项目 AI 合成开始，共 ${targets.length} 个组`]);
+
+    // 保持逐组串行：单组内部已经四个平台并行发出，再把 4×N 个请求同时压给模型商只会撞限流。
+    // 组内并行拿墙钟时间，组间串行守住并发。
+    const failures: { key: string; error?: string }[] = [];
+    for (const [i, t] of targets.entries()) {
+      setLogs(p => [...p, `── [${i + 1}/${targets.length}] ${t.areaId}/${t.unitId}/${t.spId}`]);
+      const outcome = await runSpSynthSSE(t.areaId, t.unitId, t.spId, cameraAngle, resolution, aspectRatio);
+      if (!outcome.ok) failures.push({ key: outcome.key, error: outcome.error });
     }
+
+    if (failures.length === 0) {
+      setLogs(p => [...p, `✅ 全项目合成完成：${targets.length} 个组全部成功`]);
+      return;
+    }
+
+    const detail = failures.map(f => `· ${f.key}${f.error ? `：${f.error}` : ""}`).join("\n");
+    setLogs(p => [
+      ...p,
+      `⚠️ 全项目合成结束：${targets.length - failures.length}/${targets.length} 成功，${failures.length} 个组失败`,
+      detail,
+    ]);
+    alert(`全项目 AI 合成结束\n成功 ${targets.length - failures.length} / ${targets.length} 组，失败 ${failures.length} 组：\n\n${detail}`);
   };
 
   const handleSaveFeedback = async (e: React.FormEvent) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useCallback } from "react";
-import { Copy, ChevronRight, ChevronDown, FileSpreadsheet, CheckCircle2, Pencil, RotateCcw, Wand2, Loader2 } from "lucide-react";
+import { Copy, ChevronRight, ChevronDown, FileSpreadsheet, CheckCircle2, AlertTriangle, Pencil, RotateCcw, Wand2, Loader2 } from "lucide-react";
 import type { ArchConditionConfig } from "@/lib/archConditionOptions";
 import type { AreaSizeConfig } from "@/lib/areaSizeTypes";
 import type { ExhibitionStyleConfig } from "@/lib/exhibitionStyleOptions";
@@ -11,7 +11,8 @@ import type { WallDesignConfig } from "@/lib/wallDesignOptions";
 import type { CeilingDesignConfig } from "@/lib/ceilingDesignOptions";
 import type { LightingDesignConfig } from "@/lib/lightingDesignOptions";
 import type { MultimediaDesignConfig } from "@/lib/multimediaDesignOptions";
-import type { SpSynthResult } from "@/lib/promptSubPartitionRunner";
+import type { SpSynthResult, SpEngineStatus } from "@/lib/promptSubPartitionRunner";
+import { RENDER_PLATFORMS, PLATFORM_LABELS } from "@/lib/renderPlatforms";
 import { effectiveSubPartitions, type EffectiveSubPartition } from "@/lib/effectiveSubPartitions";
 import {
   CAMERA_ANGLES, ASPECT_RATIOS, RESOLUTIONS, DISCIPLINE_CHIPS, COMPONENT_META,
@@ -203,13 +204,37 @@ function FieldEditor({
 
 // ─── AI 合成结果块 ───────────────────────────────────────────────────────────────
 
-function EngineRow({ label, text }: { label: string; text: string }) {
+function EngineRow({ label, text, status }: { label: string; text: string; status?: SpEngineStatus }) {
+  // 没有 status 的是本次改动之前存下的旧结果，当时不区分来源，只能按未知呈现。
+  const failed = !!status?.error;
+  const optimized = status?.source === "llm";
+
   return (
-    <div className="rounded bg-black/30 border border-white/8 p-2 flex flex-col gap-1">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-emerald-400/80 uppercase tracking-wide">{label}</span>
+    <div className={`rounded bg-black/30 border p-2 flex flex-col gap-1 ${
+      failed ? "border-rose-500/30" : "border-white/8"
+    }`}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <span className={`text-xs font-bold uppercase tracking-wide ${
+            failed ? "text-rose-400/80" : "text-emerald-400/80"
+          }`}>{label}</span>
+          {failed && (
+            <span
+              title={status.error}
+              className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/25 cursor-help"
+            >改写失败 · 下方为模板</span>
+          )}
+          {!failed && status && !optimized && (
+            <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-white/5 text-gray-400 border border-white/10">
+              未合成 · 模板
+            </span>
+          )}
+        </div>
         <CopyBtn text={text} />
       </div>
+      {failed && (
+        <p className="text-[11px] text-rose-300/70 leading-snug break-all">{status.error}</p>
+      )}
       <p className="font-mono text-xs text-gray-200 leading-relaxed break-all select-all">{text}</p>
     </div>
   );
@@ -217,12 +242,25 @@ function EngineRow({ label, text }: { label: string; text: string }) {
 
 function SpSynthBlock({ result }: { result: SpSynthResult }) {
   const e = result.engines;
+  const status = result.engineStatus ?? {};
+  const failedCount = RENDER_PLATFORMS.filter((p) => status[p]?.error).length;
+
   return (
-    <div className="rounded-lg bg-emerald-500/5 border border-emerald-500/20 p-2.5 flex flex-col gap-2">
+    <div className={`rounded-lg p-2.5 flex flex-col gap-2 border ${
+      failedCount > 0
+        ? "bg-amber-500/5 border-amber-500/25"
+        : "bg-emerald-500/5 border-emerald-500/20"
+    }`}>
       <div className="flex items-center gap-1.5">
-        <CheckCircle2 className="h-3 w-3 text-emerald-400" />
-        <span className="text-xs font-bold text-emerald-400">
-          AI 合成结果{result.usedLLM ? "（平台感知 · 多引擎）" : "（确定性降级）"}
+        {failedCount > 0
+          ? <AlertTriangle className="h-3 w-3 text-amber-400" />
+          : <CheckCircle2 className="h-3 w-3 text-emerald-400" />}
+        <span className={`text-xs font-bold ${failedCount > 0 ? "text-amber-400" : "text-emerald-400"}`}>
+          {!result.usedLLM
+            ? "AI 合成结果（确定性降级）"
+            : failedCount > 0
+              ? `AI 合成结果（${RENDER_PLATFORMS.length - failedCount}/${RENDER_PLATFORMS.length} 平台成功）`
+              : "AI 合成结果（四平台 skill 改写）"}
         </span>
       </div>
 
@@ -233,12 +271,21 @@ function SpSynthBlock({ result }: { result: SpSynthResult }) {
         </div>
       )}
 
+      {/* 四个平台一律列出：条件渲染会让「跑挂了」和「压根没跑」在界面上无从分辨。 */}
       <div className="grid grid-cols-1 gap-1.5">
         <EngineRow label="中文叙述" text={result.cnNarrative} />
-        {e.nanoBanana && <EngineRow label="Nano Banana / Imagen" text={e.nanoBanana} />}
-        <EngineRow label="即梦 Jimeng" text={e.jimeng} />
-        {e.gptImage && <EngineRow label="GPT Image / ChatGPT" text={e.gptImage} />}
-        <EngineRow label="Midjourney" text={e.midjourney} />
+        {RENDER_PLATFORMS.map((platform) => {
+          const text = e[platform];
+          if (!text) return null;
+          return (
+            <EngineRow
+              key={platform}
+              label={PLATFORM_LABELS[platform]}
+              text={text}
+              status={status[platform]}
+            />
+          );
+        })}
       </div>
 
       {result.negative && (
@@ -477,7 +524,7 @@ export default function PromptIntegrationPanel({
             Prompt 集成输出矩阵
           </h3>
           <p className="text-sm text-gray-400 mt-0.5">
-            整合 02 空间 / 03 风格 / 04 设计 各模块配置，输出各单元·组制作效果图提示词（可逐项编辑或 AI 合成）
+            整合 01 大纲 / 02 空间 / 03 风格 / 05 标题板 / 06 展示设计 各模块配置，按四个生图平台各自的 skill 分别改写（可逐项编辑或 AI 合成）
           </p>
         </div>
         <div className="flex items-center gap-2">

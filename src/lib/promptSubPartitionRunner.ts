@@ -21,6 +21,12 @@ import type { CeilingDesignConfig } from "./ceilingDesignOptions";
 import type { LightingDesignConfig } from "./lightingDesignOptions";
 import type { MultimediaDesignConfig } from "./multimediaDesignOptions";
 import { PROMPT_INTEGRATION_EXPERT_SKILL, NEG_DEFAULT } from "./promptIntegrationSkill";
+import {
+  loadPlatformSkill,
+  PLATFORM_LABELS,
+  RENDER_PLATFORMS,
+  type RenderPlatform,
+} from "./promptSkills";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -35,6 +41,21 @@ export interface SpEngines {
   gptImage?: string;
 }
 
+/**
+ * 每个平台这一段文本是怎么来的。
+ *
+ * 没有它，「模型没跑」「模型跑挂了」「模型跑出来就长这样」在界面上是同一个样子——
+ * 旧实现在解析失败时把模板拼接当成合成结果存了下去，用户无从分辨。
+ */
+export interface SpEngineStatus {
+  source: "llm" | "template";
+  /** 仅失败时存在，原样保留模型/网络的报错，便于排查。 */
+  error?: string;
+}
+
+/** 旧合成结果没有这个字段，UI 按「未合成」呈现即可。 */
+export type SpEngineStatusMap = Partial<Record<RenderPlatform, SpEngineStatus>>;
+
 /** 单个组（含「单元视同组」）的最终制作效果图提示词。 */
 export interface SpSynthResult {
   areaId: string;
@@ -46,6 +67,7 @@ export interface SpSynthResult {
   enBase: string; // 英文引擎基底（内部种子，不展示）
   cnNarrative: string; // 中文润色叙述
   engines: SpEngines;
+  engineStatus?: SpEngineStatusMap;
   recommend?: string; // 推荐首选平台 + 一句理由（仅 LLM 合成时）
   negative?: string; // 适配负向词
   usedLLM: boolean;
@@ -85,19 +107,60 @@ function templateEngines(cnBlock: string, enBase: string): SpEngines {
   };
 }
 
-function buildSynthPrompt(spTitle: string, cnBlock: string, enBase: string, aspectRatio: string): string {
+/** 15 段设计要素——四个平台调用与统筹调用共用同一份素材，只有末尾任务不同。 */
+function buildElementsBlock(spTitle: string, cnBlock: string, enBase: string, aspectRatio: string): string {
   return `下面是组「${spTitle}」按固定结构整合的全部设计要素，15 段结构为：
 部分类型 + 主题分类 + 建筑空间结构 + 展示风格类型 + 内容描述 + 布展内容 + 分区标题板 + 展墙立面设计 + 展品展项陈列设计 + 展平面设计 + 数字多媒体展项设计 + 灯光照明设计 + 镜头视角 + 画面分辨率 + 画面比例。
-（这 15 段映射到你「七层结构」的：空间锚定/布局动线/展陈主体/材质肌理/照明氛围/视角构图/输出规格。）
-画面比例 = ${aspectRatio}（Midjourney 后缀与即梦末尾的 --ar 均用此值）。
+画面比例 = ${aspectRatio}。
 
 【按结构整合的中文要素（各段以【…】标注）】
 ${cnBlock}
 
 【英文引擎基底（内部种子，仅供改写参考，不要原样照抄）】
-${enBase}
+${enBase}`;
+}
 
-【任务】严格保留上述 15 段结构信息，按你的平台适配规则，为本组分别重排出四个平台各自最优的提示词，并给出推荐首选平台与负向词。分区标题板文字必须带双引号原样保留；不得遗漏风格/展项/灯光/镜头/分辨率/画幅。按【输出契约】只返回 JSON。`;
+/**
+ * 单平台任务：只要一段纯文本。
+ *
+ * 刻意不要求 JSON——单平台只有一个字段，套一层 JSON 只是凭空多一个解析失败面；
+ * 而写法规则全部来自该平台自己的 skill（system prompt），这里不再重复任何平台规则，
+ * 否则就成了两套规则打架。
+ */
+function buildPlatformPrompt(
+  platform: RenderPlatform,
+  spTitle: string,
+  cnBlock: string,
+  enBase: string,
+  aspectRatio: string,
+): string {
+  return `${buildElementsBlock(spTitle, cnBlock, enBase, aspectRatio)}
+
+【任务】严格按你在 skill 中掌握的 ${PLATFORM_LABELS[platform]} 写法，把以上要素改写成该平台最优的一条效果图提示词。
+要求：完整保留 15 段的信息，不得遗漏风格/展项/灯光/镜头/画幅；分区标题板文字必须带双引号原样保留。
+【输出】只输出提示词正文本身。不要解释、不要前后缀说明、不要 Markdown 代码块、不要重复标题。`;
+}
+
+/** 统筹任务：跨平台的中文叙述 / 推荐 / 负向词，平台改写已由四次单平台调用负责。 */
+function buildOverviewPrompt(spTitle: string, cnBlock: string, enBase: string, aspectRatio: string): string {
+  return `${buildElementsBlock(spTitle, cnBlock, enBase, aspectRatio)}
+
+（这 15 段映射到你「七层结构」的：空间锚定/布局动线/展陈主体/材质肌理/照明氛围/视角构图/输出规格。）
+
+【任务】不要产出任何具体平台的提示词（那部分另有专门流程）。只做三件事：写出中文完整结构化提示词、推荐首选平台并给一句理由、给出适配的英文负向词。按【输出契约】只返回 JSON。`;
+}
+
+/** 模型常自作主张裹一层代码块或加一句「好的，这是…」。 */
+function cleanPlatformOutput(raw: string): string {
+  let text = raw.trim();
+
+  const fenced = /```(?:[a-zA-Z]*)\s*([\s\S]*?)```/.exec(text);
+  if (fenced) text = fenced[1].trim();
+
+  // 只削掉开头那一行客套话，且必须以冒号收尾——避免误伤正文首句。
+  text = text.replace(/^(?:好的|以下|下面|这是|Here(?:'s| is))[^\n]{0,40}[:：]\s*\n+/i, "");
+
+  return text.trim();
 }
 
 function extractJson(responseText: string): string {
@@ -112,6 +175,154 @@ function extractJson(responseText: string): string {
     if (first >= 0 && last > first) jsonStr = jsonStr.slice(first, last + 1);
   }
   return jsonStr;
+}
+
+function errorMessage(reason: unknown): string {
+  return reason instanceof Error ? reason.message : String(reason);
+}
+
+interface LlmSynthesisParams {
+  override: NonNullable<ModelOverride>;
+  keys: ApiKeyStore;
+  templates: SpEngines;
+  spTitle: string;
+  deterministicCn: string;
+  enBase: string;
+  aspectRatio: string;
+  emit: (type: "log" | "chunk", text: string) => void;
+  streaming: boolean;
+}
+
+interface LlmSynthesisResult {
+  cnNarrative: string;
+  engines: SpEngines;
+  engineStatus: SpEngineStatusMap;
+  recommend?: string;
+  negative?: string;
+  usedLLM: boolean;
+}
+
+/**
+ * 五路并行：四个平台各用自己的 skill 改写一次，外加一次跨平台统筹。
+ *
+ * 为什么不是一次调用出四个平台：四种提示词哲学互相冲突（MJ 是关键词权重 + --参数，
+ * 即梦是中文三段式，Nano Banana 要整段叙事，GPT Image 要规格说明书式结构），
+ * 塞进同一次生成只会互相稀释——这正是旧的手写合并 skill 的问题。
+ * 并行发出，墙钟时间约等于一次调用，代价是 token 约 ×4。
+ */
+async function runLlmSynthesis(params: LlmSynthesisParams): Promise<LlmSynthesisResult> {
+  const { override, keys, templates, spTitle, deterministicCn, enBase, aspectRatio, emit, streaming } = params;
+
+  const effectiveKeys: ApiKeyStore = {
+    ...keys,
+    [override.provider]: override.apiKey,
+    ...(override.apiBase ? { [`${override.provider}_base`]: override.apiBase } : {}),
+  };
+  emit("log", `[${spTitle}] 四平台 skill 改写中（${override.provider} / ${override.modelName}）...`);
+
+  const platformCalls = RENDER_PLATFORMS.map(async (platform) => {
+    const text = await callLLM(
+      override.provider, override.modelName,
+      loadPlatformSkill(platform),
+      buildPlatformPrompt(platform, spTitle, deterministicCn, enBase, aspectRatio),
+      0.7, 5000, effectiveKeys,
+    );
+    const cleaned = cleanPlatformOutput(text);
+    if (!cleaned) throw new Error("模型返回空内容");
+    return cleaned;
+  });
+
+  const overviewCall = callLLM(
+    override.provider, override.modelName,
+    PROMPT_INTEGRATION_EXPERT_SKILL,
+    buildOverviewPrompt(spTitle, deterministicCn, enBase, aspectRatio),
+    0.7, 5000, effectiveKeys,
+    // 只回传统筹这一路的增量：四路并行的 token 交错在一起没有可读性。
+    streaming ? (chunk: string) => emit("chunk", chunk) : undefined,
+  );
+
+  const [platformResults, overviewResult] = await Promise.all([
+    Promise.allSettled(platformCalls),
+    Promise.allSettled([overviewCall]).then((settled) => settled[0]),
+  ]);
+
+  const perPlatform = RENDER_PLATFORMS.map((platform, i) => ({ platform, settled: platformResults[i] }));
+
+  for (const { platform, settled } of perPlatform) {
+    if (settled.status === "rejected") {
+      emit("log", `[${spTitle}] ❌ ${PLATFORM_LABELS[platform]} 失败：${errorMessage(settled.reason)}`);
+    }
+  }
+
+  const failed = perPlatform.filter(({ settled }) => settled.status === "rejected");
+  if (failed.length === RENDER_PLATFORMS.length) {
+    // 四路全挂是 Key / 网络 / 模型层面的问题，不是个别平台的偶发。此时若静默存下一份
+    // 模板结果，就等于把一次彻底的失败伪装成一次成功的合成。
+    throw new Error(
+      `组「${spTitle}」四个平台全部改写失败：${errorMessage(
+        (failed[0].settled as PromiseRejectedResult).reason
+      )}`
+    );
+  }
+
+  emit("log",
+    failed.length === 0
+      ? `[${spTitle}] ✅ 四平台合成完成`
+      : `[${spTitle}] ⚠️ 完成 ${RENDER_PLATFORMS.length - failed.length}/${RENDER_PLATFORMS.length} 个平台`
+  );
+
+  // 失败的平台保留模板文本（midjourney/jimeng 类型上必填），但状态标成 template + error，
+  // 由 UI 明确显示这一格没被优化过以及原因——不拿模板冒充合成结果。
+  const engines: SpEngines = {
+    ...templates,
+    ...Object.fromEntries(
+      perPlatform
+        .filter(({ settled }) => settled.status === "fulfilled")
+        .map(({ platform, settled }) => [platform, (settled as PromiseFulfilledResult<string>).value])
+    ),
+  };
+
+  const engineStatus = Object.fromEntries(
+    perPlatform.map(({ platform, settled }) => [
+      platform,
+      settled.status === "fulfilled"
+        ? { source: "llm" as const }
+        : { source: "template" as const, error: errorMessage(settled.reason) },
+    ])
+  ) as SpEngineStatusMap;
+
+  const overview = parseOverview(overviewResult, deterministicCn, spTitle, emit);
+
+  return { ...overview, engines, engineStatus, usedLLM: failed.length < RENDER_PLATFORMS.length };
+}
+
+/** 统筹一路失败不致命——四个平台的提示词才是主产物，这里退回确定性拼接并说明原因。 */
+function parseOverview(
+  settled: PromiseSettledResult<string>,
+  deterministicCn: string,
+  spTitle: string,
+  emit: (type: "log" | "chunk", text: string) => void,
+): { cnNarrative: string; recommend?: string; negative?: string } {
+  if (settled.status === "rejected") {
+    emit("log", `[${spTitle}] ⚠️ 统筹调用失败：${errorMessage(settled.reason)}`);
+    return { cnNarrative: deterministicCn, negative: NEG_DEFAULT };
+  }
+
+  try {
+    const parsed = JSON.parse(extractJson(settled.value)) as {
+      cnNarrative?: string;
+      recommend?: string;
+      negative?: string;
+    };
+    return {
+      cnNarrative: parsed.cnNarrative?.trim() || deterministicCn,
+      recommend: parsed.recommend?.trim() || undefined,
+      negative: parsed.negative?.trim() || NEG_DEFAULT,
+    };
+  } catch (e: unknown) {
+    emit("log", `[${spTitle}] ⚠️ 统筹结果解析失败：${errorMessage(e)}`);
+    return { cnNarrative: deterministicCn, negative: NEG_DEFAULT };
+  }
 }
 
 // ─── Runner ──────────────────────────────────────────────────────────────────
@@ -162,62 +373,39 @@ export async function runPromptSubPartition(
   const override = params.modelOverride;
   const hasOverride = !!override?.apiKey;
 
-  let cnNarrative = deterministicCn;
-  let engines = templateEngines(deterministicCn, enBase);
-  let recommend: string | undefined;
-  let negative: string | undefined = NEG_DEFAULT;
-  let usedLLM = false;
+  const templates = templateEngines(deterministicCn, enBase);
 
-  if (hasOverride && override) {
-    const effectiveKeys: ApiKeyStore = {
-      ...keys,
-      [override.provider]: override.apiKey,
-      ...(override.apiBase ? { [`${override.provider}_base`]: override.apiBase } : {}),
-    };
-    emit("log", `[${effSp.title}] 集成专家 skill 平台改写中（${override.provider} / ${override.modelName}）...`);
-
-    const systemPrompt = PROMPT_INTEGRATION_EXPERT_SKILL;
-    const userPrompt = buildSynthPrompt(effSp.title, deterministicCn, enBase, aspectRatio);
-    const onToken = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;
-
-    const responseText = await callLLM(
-      override.provider, override.modelName,
-      systemPrompt, userPrompt,
-      0.7, 5000, effectiveKeys, onToken,
-    );
-
-    try {
-      const parsed = JSON.parse(extractJson(responseText)) as Partial<SpEngines> & {
-        cnNarrative?: string;
-        recommend?: string;
-        negative?: string;
+  const synth = hasOverride && override
+    ? await runLlmSynthesis({
+        override,
+        keys,
+        templates,
+        spTitle: effSp.title,
+        deterministicCn,
+        enBase,
+        aspectRatio,
+        emit,
+        streaming: !!onStream,
+      })
+    : {
+        cnNarrative: deterministicCn,
+        engines: templates,
+        engineStatus: Object.fromEntries(
+          RENDER_PLATFORMS.map((p) => [p, { source: "template" as const }])
+        ) as SpEngineStatusMap,
+        recommend: undefined,
+        negative: NEG_DEFAULT,
+        usedLLM: false,
       };
-      cnNarrative = parsed.cnNarrative?.trim() || deterministicCn;
-      engines = {
-        midjourney: parsed.midjourney?.trim() || engines.midjourney,
-        jimeng: parsed.jimeng?.trim() || engines.jimeng,
-        nanoBanana: parsed.nanoBanana?.trim() || undefined,
-        gptImage: parsed.gptImage?.trim() || undefined,
-      };
-      recommend = parsed.recommend?.trim() || undefined;
-      negative = parsed.negative?.trim() || NEG_DEFAULT;
-      usedLLM = true;
-      emit("log", `[${effSp.title}] ✅ 四平台合成完成`);
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      emit("log", `[${effSp.title}] ⚠️ JSON 解析失败，使用确定性结果。原因: ${msg}`);
-    }
-  } else {
-    emit("log", `[${effSp.title}] 未配置 API Key，使用确定性拼接结果`);
-  }
+
+  if (!hasOverride) emit("log", `[${effSp.title}] 未配置 API Key，使用确定性拼接结果`);
 
   const result: SpSynthResult = {
     areaId, unitId, spId,
     spTitle: effSp.title,
     isUnitWhole: effSp.isUnitWhole,
     deterministicCn, enBase,
-    cnNarrative,
-    engines, recommend, negative, usedLLM,
+    ...synth,
     updatedAt: new Date().toISOString(),
   };
 

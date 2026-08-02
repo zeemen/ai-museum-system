@@ -6,7 +6,9 @@
     "dev": "next dev --port 3003",
     "build": "next build",
     "start": "next start --port ${PORT:-3003} --hostname 0.0.0.0",
-    "lint": "eslint"
+    "lint": "eslint",
+    "skills:sync": "node scripts/sync-skills.mjs",
+    "skills:check": "node scripts/sync-skills.mjs --check"
   },
   "engines": {
     "node": ">=20 <=22"

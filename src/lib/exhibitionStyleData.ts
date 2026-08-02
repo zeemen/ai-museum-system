@@ -395,7 +395,7 @@ export interface ToolOption { id: string; cn: string; }
 export const TOOL_OPTIONS: ToolOption[] = [
   { id: "mj", cn: "Midjourney" },
   { id: "sd", cn: "SD / Flux" },
-  { id: "jm", cn: "即梦 / 可灵" },
+  { id: "jm", cn: "即梦" },
   { id: "dalle", cn: "DALL·E 3" },
 ];
 

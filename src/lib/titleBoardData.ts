@@ -163,7 +163,7 @@ export const LEVEL_OPTIONS: { id: "1" | "2" | "3"; label: string }[] = [
 export const AI_TOOLS: { id: string; label: string }[] = [
   { id: "mj",    label: "Midjourney" },
   { id: "sd",    label: "Stable Diffusion / Flux" },
-  { id: "jm",    label: "即梦 / 可灵" },
+  { id: "jm",    label: "即梦" },
   { id: "dalle", label: "DALL·E 3" },
 ];
 

@@ -262,7 +262,7 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
     "效果图中文叙述",
     "即梦提示词",
     "Midjourney提示词",
-    "可灵提示词",
+    "Nano Banana提示词",
     "GPT Image提示词",
     "推荐平台",
     "负向词",
@@ -301,7 +301,7 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
     { wch: 42 }, // 效果图中文叙述
     { wch: 52 }, // 即梦
     { wch: 52 }, // Midjourney
-    { wch: 46 }, // 可灵
+    { wch: 46 }, // Nano Banana
     { wch: 46 }, // GPT Image
     { wch: 24 }, // 推荐平台
     { wch: 32 }, // 负向词

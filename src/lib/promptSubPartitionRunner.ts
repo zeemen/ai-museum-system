@@ -25,6 +25,7 @@ import type { LightingDesignConfig } from "./lightingDesignOptions";
 import type { MultimediaDesignConfig } from "./multimediaDesignOptions";
 import type { PrefaceDesignConfig } from "./prefaceDesignOptions";
 import { PROMPT_INTEGRATION_EXPERT_SKILL, NEG_DEFAULT } from "./promptIntegrationSkill";
+import { describeJsonFailure, hitOutputCeiling } from "./jsonDiagnostics";
 import {
   loadPlatformSkill,
   PLATFORM_LABELS,
@@ -234,17 +235,35 @@ async function runLlmSynthesis(params: LlmSynthesisParams): Promise<LlmSynthesis
   emit("log", `[${spTitle}] 四平台 skill 改写中（${override.provider} / ${override.modelName}）...`);
 
   const platformCalls = RENDER_PLATFORMS.map(async (platform) => {
+    let finishReason: string | null = null;
     const text = await callLLM(
       override.provider, override.modelName,
       loadPlatformSkill(platform),
       buildPlatformPrompt(platform, spTitle, deterministicCn, enBase, aspectRatio),
-      0.7, 5000, effectiveKeys,
+      0.7, 5000, effectiveKeys, undefined, undefined,
+      (meta) => { finishReason = meta.finishReason; },
     );
     const cleaned = cleanPlatformOutput(text);
-    if (!cleaned) throw new Error("模型返回空内容");
+
+    // 平台提示词是纯文本，用不上 describeJsonFailure，但同样不能把半截收下：
+    // 一条被砍断的提示词照样能贴进出图工具，只是画面缺了后半段的信息。
+    if (hitOutputCeiling(finishReason)) {
+      throw new Error(
+        `输出达到 max_tokens 上限被截断（已接收 ${cleaned.length} 字符，finish_reason=${finishReason}）。`
+        + `请调高 maxTokens 或改用输出上限更大的模型。`
+      );
+    }
+    if (!cleaned) {
+      throw new Error(
+        `模型没有返回任何内容（模型 ${override.modelName}`
+        + `${finishReason ? `，finish_reason=${finishReason}` : "，未收到 finish_reason"}）。`
+        + `请检查 API Key 是否有效、额度是否用尽，以及接口地址与模型名是否正确。`
+      );
+    }
     return cleaned;
   });
 
+  let overviewFinish: string | null = null;
   const overviewCall = callLLM(
     override.provider, override.modelName,
     PROMPT_INTEGRATION_EXPERT_SKILL,
@@ -252,6 +271,8 @@ async function runLlmSynthesis(params: LlmSynthesisParams): Promise<LlmSynthesis
     0.7, 5000, effectiveKeys,
     // 只回传统筹这一路的增量：四路并行的 token 交错在一起没有可读性。
     streaming ? (chunk: string) => emit("chunk", chunk) : undefined,
+    undefined,
+    (meta) => { overviewFinish = meta.finishReason; },
   );
 
   const [platformResults, overviewResult] = await Promise.all([
@@ -304,7 +325,7 @@ async function runLlmSynthesis(params: LlmSynthesisParams): Promise<LlmSynthesis
     ])
   ) as SpEngineStatusMap;
 
-  const overview = parseOverview(overviewResult, deterministicCn, spTitle, emit);
+  const overview = parseOverview(overviewResult, deterministicCn, spTitle, override.modelName, overviewFinish, emit);
 
   return { ...overview, engines, engineStatus, usedLLM: failed.length < RENDER_PLATFORMS.length };
 }
@@ -314,6 +335,8 @@ function parseOverview(
   settled: PromiseSettledResult<string>,
   deterministicCn: string,
   spTitle: string,
+  model: string,
+  finishReason: string | null,
   emit: (type: "log" | "chunk", text: string) => void,
 ): { cnNarrative: string; recommend?: string; negative?: string } {
   if (settled.status === "rejected") {
@@ -321,8 +344,9 @@ function parseOverview(
     return { cnNarrative: deterministicCn, negative: NEG_DEFAULT };
   }
 
+  const jsonStr = extractJson(settled.value);
   try {
-    const parsed = JSON.parse(extractJson(settled.value)) as {
+    const parsed = JSON.parse(jsonStr) as {
       cnNarrative?: string;
       recommend?: string;
       negative?: string;
@@ -333,7 +357,9 @@ function parseOverview(
       negative: parsed.negative?.trim() || NEG_DEFAULT,
     };
   } catch (e: unknown) {
-    emit("log", `[${spTitle}] ⚠️ 统筹结果解析失败：${errorMessage(e)}`);
+    // 与 agentRunner / spaceAgentRunner 同一套诊断：能区分「真撞上限」「模型自己
+    // 停了但 JSON 不完整」「没收到 finish_reason」，而不是笼统一句解析失败。
+    emit("log", `[${spTitle}] ⚠️ 统筹结果解析失败：${describeJsonFailure(jsonStr, e, model, finishReason)}`);
     return { cnNarrative: deterministicCn, negative: NEG_DEFAULT };
   }
 }

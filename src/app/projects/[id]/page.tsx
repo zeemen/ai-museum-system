@@ -24,7 +24,6 @@ import PrefaceDesignPanel from "@/components/PrefaceDesignPanel";
 import type { PrefaceDesignConfig } from "@/lib/prefaceDesignOptions";
 import { buildDefaultPrefaceDesignConfig } from "@/lib/prefaceDesignOptions";
 import { DisciplineId, DISPLAY_DISCIPLINES } from "@/lib/spaceDisciplines";
-import type { AreaPromptOutput } from "@/lib/promptAgentRunner";
 import type { SpSynthResult } from "@/lib/promptSubPartitionRunner";
 import UserHeader from "@/components/UserHeader";
 import AgentMonitorPanel from "@/components/AgentMonitorPanel";
@@ -147,7 +146,6 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const [prefaceOptimizing, setPrefaceOptimizing] = useState(false);
   const [prefaceOptimizeStreaming, setPrefaceOptimizeStreaming] = useState("");
   const [prefaceOptimizeResult, setPrefaceOptimizeResult] = useState<{ cn: string; en: string } | null>(null);
-  const [promptOut, setPromptOut] = useState<Record<string, AreaPromptOutput>>({});
   const [synthOut, setSynthOut] = useState<Record<string, SpSynthResult>>({});
   const [synthRunningKey, setSynthRunningKey] = useState<string | null>(null);
   const [synthStreaming, setSynthStreaming] = useState<string>("");
@@ -269,7 +267,6 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
       // When curation is regenerated, discard stale space output
       setSpaceOut(curationJustRegenerated ? {} : (sp ? (sp.content as Record<string, unknown>) : {}));
-      setPromptOut(pr ? (pr.content as Record<string, AreaPromptOutput>) : {});
       setSynthOut(curationJustRegenerated ? {} : ((pr?.content as { subPartitions?: Record<string, SpSynthResult> } | undefined)?.subPartitions ?? {}));
 
       // Area size config: load from DB or build default from curation + project area
@@ -1720,10 +1717,10 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                   <p className="text-sm text-gray-500 mt-1">下载 Word 格式策展大纲与 Excel 格式组空间设计 Prompt 矩阵</p>
                 </div>
 
-                {!promptOut && (
+                {Object.keys(synthOut).length === 0 && (
                   <div className="p-4 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 text-sm flex items-center gap-2">
                     <AlertCircle className="h-4 w-4" />
-                    提示：部分 Agent 阶段未运行，您依然可以导出，但文档内部分生成的段落将为空白。
+                    提示：07 Prompt 集成尚未合成，您依然可以导出，但 Excel 中四平台提示词列将为空白。
                   </div>
                 )}
 

@@ -258,7 +258,10 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
     "部分", "单元", "组",
     "展示内容",
     "展品展项配置",
+    "展墙立面配置",
+    "展示平面配置",
     "多媒体展项配置",
+    "灯光照明配置",
     "效果图中文叙述",
     "即梦提示词",
     "Midjourney提示词",
@@ -277,7 +280,10 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
       row.spTitle,
       row.components.contentOutline || row.components.layoutContent,
       row.components.exhibitDesign,
+      row.components.wallDesign,
+      row.components.graphicDesign,
       row.components.multimediaDesign,
+      row.components.lighting,
       synth?.cnNarrative || synth?.deterministicCn || row.assembled,
       synth?.engines?.jimeng ?? "",
       synth?.engines?.midjourney ?? "",
@@ -297,7 +303,10 @@ export async function generateExcelDocument(projectId: string): Promise<Buffer> 
     { wch: 18 }, // 组
     { wch: 30 }, // 展示内容
     { wch: 30 }, // 展品展项配置
+    { wch: 30 }, // 展墙立面配置
+    { wch: 30 }, // 展示平面配置
     { wch: 30 }, // 多媒体展项配置
+    { wch: 30 }, // 灯光照明配置
     { wch: 42 }, // 效果图中文叙述
     { wch: 52 }, // 即梦
     { wch: 52 }, // Midjourney

@@ -50,6 +50,16 @@ const HIT_CEILING = new Set(["length", "max_tokens", "MAX_TOKENS"]);
 const MODEL_STOPPED = new Set(["stop", "STOP", "end_turn"]);
 
 /**
+ * 供应商是否明说这次输出撞了 max_tokens。
+ *
+ * 导出是为了让非 JSON 的调用也能判定截断——07 的四路平台提示词是纯文本，
+ * 用不上 describeJsonFailure，但同样不能把半截提示词当成品收下。
+ */
+export function hitOutputCeiling(finishReason: string | null | undefined): boolean {
+  return !!finishReason && HIT_CEILING.has(finishReason);
+}
+
+/**
  * Build the message thrown when a model response will not parse. There is no
  * fallback by design: a repaired or templated result looks like a successful
  * run and silently corrupts every downstream stage that reads this output.

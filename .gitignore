@@ -35,7 +35,11 @@ yarn-error.log*
 !.env.example
 
 # local data store (contains API keys / runtime data — never commit)
-/data/db.json
+#
+# 整目录排除，不是只排 db.json：以后往 data/ 里新增任何运行时文件（导出缓存、
+# 上传件、备份）都不会因为没人记得补规则而被提交。db.ts 会自行 mkdir，
+# 目录不需要在仓库里存在，因此也不留 .gitkeep。
+/data/
 
 # vercel
 .vercel

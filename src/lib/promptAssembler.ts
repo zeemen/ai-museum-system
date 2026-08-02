@@ -53,11 +53,13 @@ export interface PromptComponents {
   styleType:         string; // 4 展示风格类型 (03)
   contentOutline:    string; // 5 内容文字描述 (01 内容大纲)
   layoutContent:     string; // 6 布展内容 (01 布展大纲)
-  titleBoard:        string; // 7 (子)分区标题板（带引号，标题来自 01 内容大纲）
-  wallDesign:        string; // 8 展(墙)立面设计 (04)
-  exhibitDesign:     string; // 9 展品展项陈列设计 (04)
-  multimediaDesign:  string; // 11 数字多媒体展项设计 (04)
-  lighting:          string; // 12 部分灯光照明设计 (04)
+  titleBoard:        string; // 7 (子)分区标题板 (05，带引号)
+  // 8–12：06 展示设计。每段 = 菜单选项 + 该学科子 Agent 的专项文本（见 designSegment）。
+  // 段 10「展平面设计」缺位：graphic_design 未进 DISPLAY_DISCIPLINES，面板也未挂载。
+  wallDesign:        string; // 8  展(墙)立面设计 (06 wall_design)
+  exhibitDesign:     string; // 9  展品展项陈列设计 (06 exhibit_design)
+  multimediaDesign:  string; // 11 数字多媒体展项设计 (06 digital_design)
+  lighting:          string; // 12 部分灯光照明设计 (06 lighting_design)
   cameraAngle:       string; // 13 镜头视角
   resolution:        string; // 14 画面分辨率
   aspectRatio:       string; // 15 画面比例
@@ -123,8 +125,41 @@ function spContent(spaceOut: SpaceOut, disc: string, areaId: string, unitId: str
   return spaceOut?.[disc]?.[areaId]?.units?.[unitId]?.subPartitions?.[spId]?.content ?? "";
 }
 
+function unitContent(spaceOut: SpaceOut, disc: string, areaId: string, unitId: string): string {
+  return spaceOut?.[disc]?.[areaId]?.units?.[unitId]?.content ?? "";
+}
+
 function areaContent(spaceOut: SpaceOut, disc: string, areaId: string): string {
   return spaceOut?.[disc]?.[areaId]?.content ?? "";
+}
+
+/** 06 专项子 Agent 文本注入长度上限（组级 ≥100 字，取其要点即可）。 */
+const AGENT_TEXT_MAX = 180;
+
+/** 该组最具体的一级专项文本：组 → 单元 → 部分。 */
+function disciplineText(spaceOut: SpaceOut, disc: string, areaId: string, unitId: string, spId: string): string {
+  return spContent(spaceOut, disc, areaId, unitId, spId)
+    || unitContent(spaceOut, disc, areaId, unitId)
+    || areaContent(spaceOut, disc, areaId);
+}
+
+/**
+ * 一个展示设计段 = 菜单选项 + 该学科子 Agent 写的专项设计文本。
+ *
+ * 两者互补且缺一不可：菜单给的是分类词（「陈列方式: 独立展柜」），子 Agent 文本
+ * 才有材料名称、工艺参数与数值尺寸（子 Agent 的输出规范明确要求）。
+ *
+ * 此前这里只取菜单，而菜单默认全空（buildDefault*Config 用 EMPTY_SP），
+ * 于是「跑完 06 四个子 Agent 却没手动勾菜单」时，展品/立面/灯光/多媒体
+ * 四段在 07 里全是空的——06 的实际产出一个字都没进提示词。
+ */
+function designSegment(menu: string, agentText: string): string {
+  const flat = agentText.replace(/\s+/g, " ").trim();
+  // 截断处补省略号：否则半句话看着像一份完整规格。
+  const spec = flat.length > AGENT_TEXT_MAX ? `${trim(flat, AGENT_TEXT_MAX)}…` : flat;
+
+  if (menu && spec) return `${menu} ‖ 专项设计：${spec}`;
+  return menu || (spec ? `专项设计：${spec}` : "");
 }
 
 function trim(text: string, max: number): string {
@@ -236,10 +271,15 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     contentOutline:    trim(effSp.contentOutline ?? "", 200),
     layoutContent:     trim(effSp.content ?? "", 200),
     titleBoard:        titleBoardForIntegration(configs.titleDesign, area, unit, effSp, Math.max(0, params.areaIndex)),
-    wallDesign:        waState ? formatWallForPrompt(waState) : "",
-    exhibitDesign:     exState ? formatExhibitForPrompt(exState) : "",
-    multimediaDesign:  mmState ? formatMultimediaForPrompt(mmState) : "",
-    lighting:          liState ? formatLightingForPrompt(liState) : "",
+    wallDesign:        designSegment(waState ? formatWallForPrompt(waState) : "",
+                                     disciplineText(spaceOut, "wall_design", area.id, unit.id, effSp.id)),
+    exhibitDesign:     designSegment(exState ? formatExhibitForPrompt(exState) : "",
+                                     disciplineText(spaceOut, "exhibit_design", area.id, unit.id, effSp.id)),
+    // 学科 id 是 digital_design，配置叫 multimediaConfig——两边命名历史不同。
+    multimediaDesign:  designSegment(mmState ? formatMultimediaForPrompt(mmState) : "",
+                                     disciplineText(spaceOut, "digital_design", area.id, unit.id, effSp.id)),
+    lighting:          designSegment(liState ? formatLightingForPrompt(liState) : "",
+                                     disciplineText(spaceOut, "lighting_design", area.id, unit.id, effSp.id)),
     cameraAngle:       camEn,
     resolution:        resId,
     aspectRatio,

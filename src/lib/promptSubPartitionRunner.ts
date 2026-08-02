@@ -375,12 +375,12 @@ export async function runPromptSubPartition(
   const resolution = params.resolution ?? "4K";
   const aspectRatio = params.aspectRatio ?? "16:9";
 
-  const { components, styleEn } = buildBaseComponents({
+  const { components, styleEn, titleBoardEn } = buildBaseComponents({
     area, unit, effSp, spaceOut, archCondition, areaConfig, museumType, configs, cameraAngle, resolution, aspectRatio,
     areaIndex: areaIndexOf(curationData, area.id),
   });
   const deterministicCn = assemblePromptComponents(components);
-  const enBase = assembleEnBase(components, styleEn);
+  const enBase = assembleEnBase(components, styleEn, titleBoardEn);
   emit("log", `[${effSp.title}] 已整合 01/02/03/05/06 要素${components.prefaceDesign ? " + 04 序厅设计" : ""}`);
 
   const keys = db.getApiKeys();

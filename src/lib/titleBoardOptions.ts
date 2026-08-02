@@ -406,15 +406,23 @@ function governingLevel(config: TitleDesignConfig, unit: CurationUnit, spId: str
   return (unit.subPartitions ?? []).some((sp) => sp.id === spId) ? "group" : "unit";
 }
 
-// ── 供 07 Prompt 集成回写【分区标题板】段 ────────────────────────────────────
+/**
+ * 供 07 Prompt 集成回写【分区标题板】段。
+ *
+ * 中英双语同源，与 buildBoardPrompt 一致的约定：cn 进中文结构化段，en 进英文引擎基底。
+ * 此前只产出 cn，而 assembleEnBase 直接把它拼进英文基底，于是英文种子里混进一整段
+ * 中文（含 HSL 数值与字体名）——各选项库本来就带 .en，没有理由不用。
+ *
+ * 板面标题两侧的引号必须保留：平台 skill 明确要求标题板文字原样带引号。
+ */
 export function titleBoardForIntegration(
   config: TitleDesignConfig | null,
   area: CurationArea,
   unit: CurationUnit,
   effSp: { id: string; title: string },
   areaIndex: number,
-): string {
-  if (!config) return `"${effSp.title}"`;
+): { cn: string; en: string } {
+  if (!config) return { cn: `"${effSp.title}"`, en: `title board "${effSp.title}"` };
 
   const level = governingLevel(config, unit, effSp.id);
   const d = config.sys.level[level];
@@ -432,6 +440,8 @@ export function titleBoardForIntegration(
                  : effSp.title;
   const ov = config.overrides[key] ?? {};
   const title = ov.titleCn ?? fallback ?? effSp.title;
+  // 没填英文标题就沿用中文——板面上刻的就是那几个字，不该凭空杜撰译名。
+  const enTitle = ov.titleEn || title;
   const sub = ov.sub ?? "";
 
   const unitIndex = Math.max(0, (area.units ?? []).findIndex((u) => u.id === unit.id));
@@ -439,18 +449,38 @@ export function titleBoardForIntegration(
   const num = genNumber(config.sys.numStyle, level, areaIndex, unitIndex, spIndex);
 
   // DECOR 的 minimal 明确是「大色面无底纹」，再叠母题与透明度就自相矛盾。
-  const decorText = d.decor === "minimal"
+  const decorCn = d.decor === "minimal"
     ? decor.cn
     : `${motif.cn}${decor.cn}(透明度${d.decorOpacity}%)`;
+  const decorEn = d.decor === "minimal"
+    ? decor.en
+    : `${motif.en} ${decor.en} at ${d.decorOpacity}% opacity`;
 
   const grad = gradient(color, d.saturation);
-  return [
+
+  const cn = [
     `${LEVEL_CN[level]}标题板"${title}"`,
     `（编号"${num.cn}"`,
     sub ? `，副标题"${sub}"` : "",
     `，${tier.cn}，${mount.cn}`,
     `，${craft.cn}，字高${d.titleH}mm，${font.cn}`,
-    `，${grad.cn}，${decorText}`,
+    `，${grad.cn}，${decorCn}`,
     `，${layout.cn}，${lighting.cn} ${d.colorTemp}）`,
   ].join("");
+
+  const en = [
+    `${LEVEL_EN[level]} theme board "${enTitle}"`,
+    `numbered "${num.en}"`,
+    sub ? `subtitle "${sub}"` : "",
+    tier.en,
+    mount.en,
+    `${craft.en}, ${d.titleH}mm letter height`,
+    font.en,
+    grad.en,
+    decorEn,
+    layout.en,
+    `${lighting.en}, ${d.colorTemp} color temperature`,
+  ].filter(Boolean).join(", ");
+
+  return { cn, en };
 }

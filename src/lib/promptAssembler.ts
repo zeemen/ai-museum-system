@@ -79,10 +79,12 @@ export interface PromptRow {
   assembled:  string;
 }
 
-/** 确定性拼接的双语结果：中文逐字段（可编辑）+ 英文引擎基底。 */
+/** 确定性拼接的双语结果：中文逐字段（可编辑）+ 英文引擎基底所需的英文片段。 */
 export interface PromptComponentsBilingual {
   components: PromptComponents;
   styleEn:    string;
+  /** 标题板的英文版。components.titleBoard 是中文，不能直接进英文基底。 */
+  titleBoardEn: string;
 }
 
 /** 03 展示风格 + 04 序厅设计 + 05 标题板 + 06 展示设计五个子 agent 的持久化配置集合。 */
@@ -265,6 +267,8 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
   const liState = cfgSp(configs.lightingConfig,   area.id, unit.id, effSp.id);
   const mmState = cfgSp(configs.multimediaConfig, area.id, unit.id, effSp.id);
 
+  const titleBoard = titleBoardForIntegration(configs.titleDesign, area, unit, effSp, Math.max(0, params.areaIndex));
+
   const components: PromptComponents = {
     areaCategory:      category,
     areaSubtype:       subtype,
@@ -274,7 +278,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     styleType,
     contentOutline:    trim(effSp.contentOutline ?? "", 200),
     layoutContent:     trim(effSp.content ?? "", 200),
-    titleBoard:        titleBoardForIntegration(configs.titleDesign, area, unit, effSp, Math.max(0, params.areaIndex)),
+    titleBoard:        titleBoard.cn,
     wallDesign:        designSegment(waState ? formatWallForPrompt(waState) : "",
                                      disciplineText(spaceOut, "wall_design", area.id, unit.id, effSp.id)),
     exhibitDesign:     designSegment(exState ? formatExhibitForPrompt(exState) : "",
@@ -290,7 +294,7 @@ export function buildBaseComponents(params: BuildBaseParams): PromptComponentsBi
     resolution:        resId,
     aspectRatio,
   };
-  return { components, styleEn };
+  return { components, styleEn, titleBoardEn: titleBoard.en };
 }
 
 // ─── Main assembler ───────────────────────────────────────────────────────────
@@ -327,13 +331,18 @@ export function assemblePromptComponents(c: PromptComponents): string {
     .join(" ");
 }
 
-/** 英文引擎基底：以 03 风格的英文段为主，附标题板、镜头、分辨率与画幅。供 LLM 合成种子。 */
-export function assembleEnBase(c: PromptComponents, styleEn: string): string {
+/**
+ * 英文引擎基底：以 03 风格的英文段为主，附标题板、镜头、分辨率与画幅。供 LLM 合成种子。
+ *
+ * titleBoardEn 必须由调用方传入——components.titleBoard 是中文，直接拼进来会让
+ * 这段英文种子里夹着一整段中文（含 HSL 数值与字体名）。
+ */
+export function assembleEnBase(c: PromptComponents, styleEn: string, titleBoardEn: string): string {
   const hasAr = /--ar\s/.test(styleEn);
   const resEn = RESOLUTIONS.find(r => r.id === c.resolution)?.en ?? "";
   return [
     styleEn,
-    c.titleBoard ? `title board ${c.titleBoard}` : "",
+    titleBoardEn,
     c.cameraAngle,
     resEn,
     !hasAr && c.aspectRatio ? `--ar ${c.aspectRatio}` : "",

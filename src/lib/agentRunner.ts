@@ -478,7 +478,7 @@ export async function runAgentStage(
 
   const keys = db.getApiKeys();
   const configs = db.getModelConfigs();
-  const config = configs.find(c => c.stage === (stage === "space_design" ? "master_design" : stage === "prompt_integration" ? "prompt" : stage));
+  const config = configs.find(c => c.stage === (stage === "space_design" ? "master_design" : stage));
 
   const currentTask: AgentTask = {
     id: `task_${projectId}_${stage}`,
@@ -579,15 +579,11 @@ export async function runAgentStage(
         const curationContent = db.getOutput(projectId, "curation")?.content;
         if (styleDesc) userPrompt += `整体空间风格设计要求：\n${styleDesc}\n\n`;
         userPrompt += `Base Curation Output:\n${JSON.stringify(curationContent)}\n\nGenerate structured Space Design outputs for all 5 disciplines (master_design, exhibit_design, wall_design, digital_design, lighting_design). Return ONLY the validated JSON.`;
-      } else if (stage === "prompt_integration") {
-        const curationContent = db.getOutput(projectId, "curation")?.content;
-        const spaceContent = db.getOutput(projectId, "space_design")?.content;
-        userPrompt += `Curation Outline:\n${JSON.stringify(curationContent)}\n\nSpace Design Descriptions:\n${JSON.stringify(spaceContent)}\n\nAggregate them into a 7 Part Prompts Matrix table adapting to Midjourney, Stable Diffusion, DALL-E, and Jimeng engines. Return ONLY the validated JSON.`;
       }
 
       const onToken = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;
 
-      const outputType = stage === "curation" ? "outline" : stage === "space_design" ? "spatial" : "prompts";
+      const outputType = stage === "curation" ? "outline" : "spatial";
       let parsedContent: unknown;
 
       // 仍然没有修补、没有模板：两者都会把失败的运行标成 done 存库，让它和成功的
@@ -658,7 +654,11 @@ export async function runAgentStage(
 
     if (stage === "curation") project.status = "designing";
     else if (stage === "space_design") project.status = "prompting";
-    else if (stage === "prompt_integration") project.status = "completed";
+    // 原先还有一条 `prompt_integration → "completed"`，随该阶段的旧路径一并删除。
+    // 注意这条早已不生效：07 改走 run-prompt-sp 之后就没人再经过这里，而
+    // promptSubPartitionRunner 并不设置 project.status——也就是说项目至今
+    // 停在 "prompting"，从未被标成 "completed"。这个缺口是既有的，删除没有
+    // 改变行为，要补得在 promptSubPartitionRunner 里补。
     db.saveProject(project);
 
     return output;

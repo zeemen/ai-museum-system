@@ -4,6 +4,18 @@ import { db } from "@/lib/db";
 import { resolveModelOverride } from "@/lib/modelResolve";
 import { errorMessage } from "@/lib/errors";
 
+/**
+ * runAgentStage 实际实现了的阶段。
+ *
+ * stage 会直接成为 db 里 task / output 的键，此前这里只判空不判值：任意字符串
+ * 都能落库，并且会走到「没有该阶段专属指令」的分支上，照样调模型、照样写库，
+ * 产出一份内容不对却看起来正常的输出。
+ *
+ * 07 的 prompt_integration 不在此列——它已改由 run-prompt-sp（分平台并行改写）
+ * 承担，agentRunner 里那条旧路径已随本次提交删除。
+ */
+const RUNNABLE_STAGES = new Set(["curation", "space_design"]);
+
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -17,6 +29,13 @@ export async function POST(
       status: 400,
       headers: { "Content-Type": "application/json" },
     });
+  }
+
+  if (!RUNNABLE_STAGES.has(stage)) {
+    return new Response(
+      JSON.stringify({ error: `不支持的阶段「${stage}」。` }),
+      { status: 400, headers: { "Content-Type": "application/json" } }
+    );
   }
 
   const curationParams: CurationParams | undefined =

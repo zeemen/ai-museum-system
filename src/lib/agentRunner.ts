@@ -2,6 +2,15 @@ import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
 import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
 import { describeJsonFailure, isRetryableJsonFailure } from "./jsonDiagnostics";
+import { generateCurationInChunks, AREAS_PER_CHUNK } from "./curationChunked";
+
+/**
+ * 重试已用尽，且失败确属「模型把 JSON 写坏了」这一类。
+ *
+ * 与普通 Error 分开，是为了让上层能区分「换个打法还有救」（格式问题 → 改走
+ * 分批生成）和「换什么打法都没用」（Key 失效、余额不足、撞输出上限）。
+ */
+class JsonFormatFailure extends Error {}
 import { Agent, setGlobalDispatcher } from "undici";
 
 // LLM 调用可能长时间生成（大上下文/推理型模型）。关闭 undici 默认 300s 的
@@ -584,49 +593,78 @@ export async function runAgentStage(
       const onToken = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;
 
       const outputType = stage === "curation" ? "outline" : "spatial";
-      let parsedContent: unknown;
 
-      // 仍然没有修补、没有模板：两者都会把失败的运行标成 done 存库，让它和成功的
-      // 运行在产物里无法区分，下游阶段还会把顶替内容当成模型输出继续用。
-      //
-      // 但「不顶替」不等于「一次写坏就整份丢弃」。重问一次拿到的依旧是模型的真实
-      // 输出，没有任何伪造，所以这里自动重试——用户此前只能手工重点一次，代码在
-      // 让人做它本该自己做的事。不可能靠重试解决的失败（空响应、撞上限）不重试，
-      // 判定见 isRetryableJsonFailure。每次重试都写进日志，过程可见。
-      for (let attempt = 1; ; attempt++) {
-        let finishReason: string | null = null;
-        const responseText = await callLLM(
-          effectiveProvider,
-          effectiveModel,
-          systemPrompt,
-          userPrompt,
-          effectiveTemperature,
-          effectiveMaxTokens,
-          effectiveKeys,
-          onToken,
-          undefined,
-          (meta) => { finishReason = meta.finishReason; }
-        );
+      /**
+       * 发一次请求并把响应解析成 JSON，格式出错时自动重试。
+       *
+       * 仍然没有修补、没有模板：两者都会把失败的运行标成 done 存库，让它和成功的
+       * 运行在产物里无法区分，下游阶段还会把顶替内容当成模型输出继续用。
+       *
+       * 但「不顶替」不等于「一次写坏就整份丢弃」。重问一次拿到的依旧是模型的真实
+       * 输出，没有任何伪造。不可能靠重试解决的失败（空响应、撞上限）不重试，判定
+       * 见 isRetryableJsonFailure。每次重试都写进日志，过程可见。
+       *
+       * 重试耗尽且失败确属「格式问题」时抛 JsonFormatFailure，让调用方能据此改走
+       * 分批生成；Key 失效、撞上限这类抛普通 Error——换成分批也一样过不去。
+       */
+      const callJson = async (prompt: string, label: string): Promise<unknown> => {
+        for (let attempt = 1; ; attempt++) {
+          let finishReason: string | null = null;
+          const responseText = await callLLM(
+            effectiveProvider,
+            effectiveModel,
+            systemPrompt,
+            prompt,
+            effectiveTemperature,
+            effectiveMaxTokens,
+            effectiveKeys,
+            onToken,
+            undefined,
+            (meta) => { finishReason = meta.finishReason; }
+          );
 
-        const jsonStr = extractJsonBlock(responseText);
+          const jsonStr = extractJsonBlock(responseText);
 
-        try {
-          parsedContent = JSON.parse(jsonStr);
-          if (attempt > 1) log(`✅ 第 ${attempt} 次尝试解析成功。`);
-          break;
-        } catch (e: unknown) {
-          const detail = describeJsonFailure(jsonStr, e, effectiveModel, finishReason);
-          const retriable = isRetryableJsonFailure(jsonStr, finishReason);
+          try {
+            const parsed = JSON.parse(jsonStr);
+            if (attempt > 1) log(`✅ ${label}：第 ${attempt} 次尝试解析成功。`);
+            return parsed;
+          } catch (e: unknown) {
+            const detail = describeJsonFailure(jsonStr, e, effectiveModel, finishReason);
+            const retriable = isRetryableJsonFailure(jsonStr, finishReason);
 
-          if (!retriable || attempt >= MAX_JSON_ATTEMPTS) {
-            const tried = attempt > 1 ? `\n（已自动重试 ${attempt - 1} 次，均未通过）` : "";
-            log(`❌ ${detail}${tried}`);
-            throw new Error(`${detail}${tried}`);
+            if (!retriable || attempt >= MAX_JSON_ATTEMPTS) {
+              const tried = attempt > 1 ? `\n（${label}：已自动重试 ${attempt - 1} 次，均未通过）` : "";
+              const message = `${detail}${tried}`;
+              if (retriable) throw new JsonFormatFailure(message);
+              log(`❌ ${message}`);
+              throw new Error(message);
+            }
+
+            log(`⚠️ ${label}：第 ${attempt} 次返回的 JSON 无法解析，正在重新生成（最多 ${MAX_JSON_ATTEMPTS} 次）：\n${detail}`);
+            db.saveTask(currentTask);
           }
-
-          log(`⚠️ 第 ${attempt} 次返回的 JSON 无法解析，正在重新生成（最多 ${MAX_JSON_ATTEMPTS} 次）：\n${detail}`);
-          db.saveTask(currentTask);
         }
+      };
+
+      let parsedContent: unknown;
+      try {
+        parsedContent = await callJson(userPrompt, "整份输出");
+      } catch (err: unknown) {
+        // 重试改变不了任务体量：同一份几万字符的大纲再问一次，写坏的概率一样。
+        // 分批把单次产出压到几分之一，是从概率上解决。只有 01 走这条路——
+        // 它的产物天然可按「部分」切开，且切完各批仍能靠总纲维持叙事连贯。
+        if (!(err instanceof JsonFormatFailure) || stage !== "curation") throw err;
+
+        log(`❌ ${err.message}`);
+        log(`⚠️ 整份大纲连续 ${MAX_JSON_ATTEMPTS} 次格式有误，改为每 ${AREAS_PER_CHUNK} 个部分分批生成。`);
+        db.saveTask(currentTask);
+
+        parsedContent = await generateCurationInChunks(
+          userPrompt,
+          { unitCounts: curationParams?.unitCounts, subPartitionCounts: curationParams?.subPartitionCounts },
+          { callJson, log }
+        );
       }
 
       output = {

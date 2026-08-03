@@ -48,7 +48,10 @@ export function normalizeCurationOutline(raw: unknown): NormalizedOutline {
     const a = (rawArea && typeof rawArea === "object" ? rawArea : {}) as Record<string, unknown>;
     const where = label(ai, a.title, "部分");
 
-    if (!Array.isArray(a.units)) gaps.push(`${where} 缺少展示单元`);
+    // 空数组和缺字段后果完全一样：下游一律按「组」逐个生成，没有展示单元的部分
+    // 会整个掉队——不产出提示词、不进导出表，该部分的专项设计（如 04 序厅设计）
+    // 也无处挂载。所以两者都要报，不能只判 Array.isArray。
+    if (!Array.isArray(a.units) || a.units.length === 0) gaps.push(`${where} 没有展示单元`);
     if (!str(a.content).trim()) gaps.push(`${where} 缺少布展大纲正文`);
 
     const units: Unit[] = arr<Record<string, unknown>>(a.units).map((rawUnit, ui) => {

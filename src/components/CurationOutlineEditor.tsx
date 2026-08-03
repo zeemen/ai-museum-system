@@ -312,6 +312,15 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
             {normalized.gaps.slice(0, 8).map((g, i) => <li key={i}>{g}</li>)}
             {normalized.gaps.length > 8 && <li>…另有 {normalized.gaps.length - 8} 处</li>}
           </ul>
+          {/* 只说「缺什么」不说「会怎样」，用户无从判断该不该管。缺展示单元的后果
+              尤其重：下游一律按「组」逐个生成，没有单元的部分会整个掉队。 */}
+          {normalized.gaps.some((g) => g.includes("没有展示单元")) && (
+            <p className="text-[11px] text-amber-200/85 pl-6 border-l-2 border-amber-400/40 ml-1 py-0.5">
+              没有展示单元的部分会<b className="text-amber-200">整个掉队</b>：空间设计与提示词生成都按「组」逐个进行，
+              该部分不会产出效果图提示词，也不会出现在导出表中；若它是序厅，04 序厅设计的配置也将无处挂载。
+              请为其补一个展示单元后再继续。
+            </p>
+          )}
           <p className="text-[11px] text-amber-200/60 pl-6">
             可直接在下方补写，或调整参数后重新生成。
           </p>

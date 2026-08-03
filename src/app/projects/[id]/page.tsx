@@ -395,6 +395,8 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   }, [id]);
 
   // Curation stage config state
+  /** 正在补写的那一处的标签；非空表示补写进行中，用于点亮大模型监视窗口。 */
+  const [fillingGapLabel, setFillingGapLabel] = useState("");
   const [curationConfig, setCurationConfig] = useState<CurationConfig | null>(null);
   const [savingCurationConfig, setSavingCurationConfig] = useState(false);
   const [showConfigPanel, setShowConfigPanel] = useState(true);
@@ -410,38 +412,62 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     level: "area" | "unit" | "sp",
     context: Record<string, unknown>
   ): Promise<string> => {
+    const label =
+      level === "sp" ? `补写组「${context.spTitle ?? ""}」`
+      : level === "unit" ? `补写单元「${context.unitTitle ?? ""}」`
+      : `补写部分「${context.areaTitle ?? ""}」`;
+
     const body: Record<string, unknown> = { level, context };
     attachUserModels(body, runParams);
 
-    const res = await fetch(`/api/projects/${id}/fill-gap`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    // 先取文本再试解析：失败响应未必是本接口发的（Railway 边缘代理超时也会返回
-    // 502，其 JSON 里没有 error 字段），直接 res.json() 拿不到就只剩一个状态码，
-    // 真正的原因全丢了。保留原文才有得查。
-    const raw = await res.text();
-    let data: { text?: unknown; error?: unknown } | null = null;
+    setFillingGapLabel(label);
+    setStreamingText("");
+    setLogs([`${label} 的布展大纲正文…`]);
+
     try {
-      data = JSON.parse(raw);
-    } catch {
-      /* 非 JSON（多半是代理返回的 HTML 错误页），下面用原文报出 */
-    }
+      const res = await fetch(`/api/projects/${id}/fill-gap`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}：${(await res.text()).slice(0, 300)}`);
 
-    if (!res.ok) {
-      const detail = typeof data?.error === "string" && data.error ? data.error : null;
-      throw new Error(
-        detail ??
-          `HTTP ${res.status}，且响应里没有错误说明——通常是网关超时或服务异常，` +
-          `不是本接口返回的。原始响应：${raw.slice(0, 300) || "（空）"}`
-      );
-    }
+      const reader = res.body!.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      let result = "";
+      let failure = "";
 
-    if (typeof data?.text !== "string" || !data.text.trim()) {
-      throw new Error(`响应里没有可用文本。原始响应：${raw.slice(0, 300) || "（空）"}`);
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() ?? "";
+
+        for (const line of lines) {
+          if (!line.startsWith("data: ")) continue;
+          const payload = line.slice(6).trim();
+          if (!payload) continue;
+          let event: { type?: string; text?: string; msg?: string };
+          try { event = JSON.parse(payload); } catch { continue; }
+
+          if (event.type === "log") setLogs((p) => [...p, event.text ?? ""]);
+          else if (event.type === "chunk") setStreamingText((p) => p + (event.text ?? ""));
+          else if (event.type === "done") result = event.text ?? "";
+          else if (event.type === "error") failure = event.msg ?? "补写失败";
+        }
+      }
+
+      if (failure) throw new Error(failure);
+      if (!result.trim()) {
+        // 流正常结束却没拿到 done —— 多半是连接中途断了。说清楚，不要含糊成「空内容」。
+        throw new Error("补写流已结束但没有收到结果，可能是连接中断，请重试。");
+      }
+      return result;
+    } finally {
+      setFillingGapLabel("");
     }
-    return data.text;
   };
 
   const handleRunAgent = async (stage: string, config?: CurationConfig) => {
@@ -1365,12 +1391,14 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
             streamingText={
               runningDiscipline ? streamingText :
               runningStage ? streamingText :
+              fillingGapLabel ? streamingText :
               synthRunningKey ? synthStreaming : ""
             }
-            isRunning={!!runningStage || !!runningDiscipline || !!synthRunningKey}
+            isRunning={!!runningStage || !!runningDiscipline || !!synthRunningKey || !!fillingGapLabel}
             runningLabel={
               runningStage ? `策划 Agent · ${runningStage}` :
               runningDiscipline ? `子 Agent · ${runningDiscipline}` :
+              fillingGapLabel ? `缺口补写 · ${fillingGapLabel}` :
               synthRunningKey ? `Prompt 合成 · ${synthRunningKey}` :
               undefined
             }

@@ -4,10 +4,12 @@ import React, { useState, useMemo } from "react";
 import {
   ChevronDown, ChevronRight, Plus, Trash2, ArrowUp, ArrowDown,
   Copy, Download, Save, X, Loader2, Check, Table2, Pencil,
-  Star, Layers, LayoutList, AlertTriangle,
+  Star, Layers, LayoutList, AlertTriangle, Sparkles,
 } from "lucide-react";
 import { getChNum, getAreaLabel } from "@/lib/curationLabels";
 import { normalizeCurationOutline } from "@/lib/normalizeCurationOutline";
+import type { OutlineGap } from "@/lib/normalizeCurationOutline";
+import type { GapLevel, GapFillContext } from "@/lib/gapFillPrompt";
 
 // ─────────────────── Types ───────────────────
 // content      = 布展大纲（空间布展/陈列形式，与部分/单元/组一一对应）
@@ -30,6 +32,13 @@ interface Props {
   initialData: CurationOutlineData;
   onSave: (data: CurationOutlineData) => Promise<void>;
   saving?: boolean;
+  /**
+   * 让模型补写一段空缺的正文，返回正文本身。
+   *
+   * 由页面注入而不是本组件直接 fetch：模型的选择与密钥在页面的运行参数里，
+   * 编辑器不该知道这些。不传则不显示「补全」按钮，功能优雅缺席。
+   */
+  onFillGap?: (level: GapLevel, context: GapFillContext) => Promise<string>;
 }
 
 // ─────────────────── Constants ───────────────────
@@ -145,11 +154,18 @@ function buildPrompts(data: CurationOutlineData) {
 }
 
 // ─────────────────── Component ───────────────────
-export default function CurationOutlineEditor({ initialData, onSave, saving }: Props) {
+export default function CurationOutlineEditor({ initialData, onSave, saving, onFillGap }: Props) {
+  /** 正在补写的那条缺口的 key；空串表示没有进行中的补写。 */
+  const [fillingKey, setFillingKey] = useState("");
+  const [fillError, setFillError] = useState("");
   // 在数据进入组件的边界归一化一次，而不是在十几个访问点各撒一个 `?? []`：
   // 漏掉任何一个，复发形式都是整页白屏（本组件在 useMemo 里跑，抛错会掀掉整页）。
   const normalized = useMemo(() => normalizeCurationOutline(deepCopy(initialData)), [initialData]);
   const [outline, setOutline] = useState<CurationOutlineData>(() => normalized.data);
+
+  // 缺口按**当前编辑内容**实时重算，而不是沿用初始值：补完一段，对应那条就立刻
+  // 消失。若盯着初始快照，用户补完还看见同样的告警，会以为没生效。
+  const gaps = useMemo(() => normalizeCurationOutline(outline).gaps, [outline]);
   const [view, setView] = useState<"editor" | "prompts">("editor");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ [initialData.areas?.[0]?.id ?? ""]: true });
   const [toast, setToast] = useState("");
@@ -246,6 +262,49 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
   };
 
   // ── SubPartition ──
+  /**
+   * 让模型补写某一处空缺的正文，写回对应字段。
+   *
+   * 只补这一段：为 150 字重跑整份大纲要十分钟，还会把用户已满意的其余内容
+   * 一起换掉。上下文取自当前编辑状态而非库里的旧值，否则补出来的段落接不上
+   * 用户刚改过的内容。
+   */
+  const fillGap = async (gap: OutlineGap) => {
+    if (!onFillGap || gap.kind !== "content") return;
+    const key = `${gap.areaIndex}-${gap.unitIndex ?? ""}-${gap.spIndex ?? ""}`;
+    setFillingKey(key);
+    setFillError("");
+    try {
+      const area = outline.areas[gap.areaIndex];
+      const unit = gap.unitIndex !== undefined ? area?.units?.[gap.unitIndex] : undefined;
+      const sp = gap.spIndex !== undefined && unit ? unit.subPartitions?.[gap.spIndex] : undefined;
+      const level: GapLevel = sp ? "sp" : unit ? "unit" : "area";
+
+      const text = await onFillGap(level, {
+        museumName: outline.name,
+        theme: outline.theme,
+        curationOutline: outline.curationOutline,
+        areaTitle: area?.title,
+        areaContent: level === "area" ? "" : area?.content,
+        unitTitle: unit?.title,
+        unitContent: level === "sp" ? unit?.content : "",
+        spTitle: sp?.title,
+        siblingTitles: level === "sp" ? (unit?.subPartitions ?? []).map((s) => s.title) : [],
+      });
+
+      if (level === "sp") setSP(gap.areaIndex, gap.unitIndex!, gap.spIndex!, "content", text);
+      else if (level === "unit") setUnit(gap.areaIndex, gap.unitIndex!, "content", text);
+      else setArea(gap.areaIndex, "content", text);
+
+      setToast("已补写，请检查后保存");
+      setTimeout(() => setToast(""), 2600);
+    } catch (e: unknown) {
+      setFillError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFillingKey("");
+    }
+  };
+
   const setSP = (aIdx: number, uIdx: number, spIdx: number, field: keyof SubPartition, val: string) => {
     const n = deepCopy(outline);
     (n.areas[aIdx].units[uIdx].subPartitions[spIdx] as unknown as Record<string, unknown>)[field] = val;
@@ -302,19 +361,44 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
     <div className="flex flex-col gap-4">
       {/* 结构缺口提示：补空数组只是让界面别崩，缺什么必须让人看见——
           否则残缺大纲会以「完整成品」的样子一路流到 02–07。 */}
-      {normalized.gaps.length > 0 && (
+      {gaps.length > 0 && (
         <div className="glass-panel p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 flex flex-col gap-1.5">
           <div className="flex items-center gap-2 text-amber-300 text-sm font-semibold">
             <AlertTriangle className="h-4 w-4 shrink-0" />
-            模型这次的大纲有 {normalized.gaps.length} 处结构缺口，已按空内容占位以便继续编辑
+            大纲还有 {gaps.length} 处结构缺口，已按空内容占位以便继续编辑
           </div>
-          <ul className="text-[12px] text-amber-200/80 leading-relaxed pl-6 list-disc">
-            {normalized.gaps.slice(0, 8).map((g, i) => <li key={i}>{g}</li>)}
-            {normalized.gaps.length > 8 && <li>…另有 {normalized.gaps.length - 8} 处</li>}
+          <ul className="text-[12px] text-amber-200/80 leading-relaxed pl-6 flex flex-col gap-1">
+            {gaps.slice(0, 8).map((g, i) => {
+              const key = `${g.areaIndex}-${g.unitIndex ?? ""}-${g.spIndex ?? ""}`;
+              const busy = fillingKey === key;
+              return (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="mt-[3px] w-1 h-1 rounded-full bg-amber-300/70 shrink-0" />
+                  <span className="flex-1">{g.text}</span>
+                  {/* 只有缺正文能定向补全。缺展示单元要人来决定划几个、怎么划，
+                      让模型代劳等于替用户做策展决策。 */}
+                  {onFillGap && g.kind === "content" && (
+                    <button
+                      onClick={() => fillGap(g)}
+                      disabled={!!fillingKey}
+                      className="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold
+                                 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25 disabled:opacity-40
+                                 disabled:cursor-not-allowed transition-colors"
+                    >
+                      {busy ? <><Loader2 className="h-3 w-3 animate-spin" />补写中</> : <><Sparkles className="h-3 w-3" />补全</>}
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+            {gaps.length > 8 && <li className="pl-3">…另有 {gaps.length - 8} 处</li>}
           </ul>
+          {fillError && (
+            <p className="text-[11px] text-red-300 pl-6 whitespace-pre-wrap">补写失败：{fillError}</p>
+          )}
           {/* 只说「缺什么」不说「会怎样」，用户无从判断该不该管。缺展示单元的后果
               尤其重：下游一律按「组」逐个生成，没有单元的部分会整个掉队。 */}
-          {normalized.gaps.some((g) => g.includes("没有展示单元")) && (
+          {gaps.some((g) => g.kind === "units") && (
             <p className="text-[11px] text-amber-200/85 pl-6 border-l-2 border-amber-400/40 ml-1 py-0.5">
               没有展示单元的部分会<b className="text-amber-200">整个掉队</b>：空间设计与提示词生成都按「组」逐个进行，
               该部分不会产出效果图提示词，也不会出现在导出表中；若它是序厅，04 序厅设计的配置也将无处挂载。

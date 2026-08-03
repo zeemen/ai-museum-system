@@ -400,6 +400,32 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const [showConfigPanel, setShowConfigPanel] = useState(true);
 
 
+  /**
+   * 补写大纲里某一段空缺的正文。
+   *
+   * 放在页面而不是编辑器里：模型的选择在 runParams 中，编辑器不该知道这些。
+   * 只返回文本，写回哪个字段由编辑器决定——这样服务端不必碰未保存的编辑状态。
+   */
+  const handleFillGap = async (
+    level: "area" | "unit" | "sp",
+    context: Record<string, unknown>
+  ): Promise<string> => {
+    const body: Record<string, unknown> = { level, context };
+    attachUserModels(body, runParams);
+
+    const res = await fetch(`/api/projects/${id}/fill-gap`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error ?? `补写请求失败（${res.status}）`);
+    if (typeof data?.text !== "string" || !data.text.trim()) {
+      throw new Error("模型返回了空内容，请重试。");
+    }
+    return data.text;
+  };
+
   const handleRunAgent = async (stage: string, config?: CurationConfig) => {
     setRunningStage(stage);
     setLastRunStage(stage);
@@ -1487,6 +1513,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
                           initialData={curationOut as CurationOutlineData}
                           onSave={handleSaveCurationEdit}
                           saving={savingCuration}
+                          onFillGap={handleFillGap}
                         />
                       </div>
                     ) : (

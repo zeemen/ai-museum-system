@@ -50,6 +50,15 @@ export interface LlmJsonDeps {
   log: (text: string) => void;
   /** 决定重试后调用一次，供调用方把日志落库（agentRunner 传的是 db.saveTask）。 */
   onRetry?: (attempt: number) => void;
+  /**
+   * 解析成功后调用一次，交出这次请求的度量。
+   *
+   * 刻意不走 log：本函数在成功路径上保持安静是一条有断言保护的性质，度量该由
+   * 调用方决定怎么呈现。加这个是为了让「模型漏写字段和输入规模有没有关系」
+   * 这类问题下次能用数据回答，而不是靠推测——此前提示词长度与 finish_reason
+   * 在成功时根本没被记录过。
+   */
+  onSuccess?: (meta: { attempts: number; promptChars: number; responseChars: number; finishReason: string | null }) => void;
   /** 只用于错误文案。 */
   model: string;
   maxAttempts?: number;
@@ -77,6 +86,12 @@ export async function callJsonWithRetry(
     try {
       const parsed = JSON.parse(jsonStr);
       if (attempt > 1) deps.log(`✅ ${label}：第 ${attempt} 次尝试解析成功。`);
+      deps.onSuccess?.({
+        attempts: attempt,
+        promptChars: prompt.length,
+        responseChars: text.length,
+        finishReason,
+      });
       return parsed;
     } catch (e: unknown) {
       const detail = describeJsonFailure(jsonStr, e, deps.model, finishReason);

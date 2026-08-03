@@ -21,10 +21,29 @@
 
 import type { CurationOutlineData, Area, Unit, SubPartition, Exhibit } from "@/components/CurationOutlineEditor";
 
+/**
+ * 缺口的种类。
+ *   areas   —— 整份大纲没有部分列表
+ *   units   —— 某个部分没有展示单元（该部分会整个从 06/07 掉队）
+ *   content —— 某个部分/单元/组缺正文（结构在，内容空）
+ * 只有 content 能定向补全：缺单元要人来决定划几个、怎么划，不该由模型代劳。
+ */
+export type GapKind = "areas" | "units" | "content";
+
+export interface OutlineGap {
+  /** 给人看的一句话。 */
+  text: string;
+  kind: GapKind;
+  /** 定位用的下标；areas 级缺口为 -1。带上它，界面才能把「补全」按到具体那一段上。 */
+  areaIndex: number;
+  unitIndex?: number;
+  spIndex?: number;
+}
+
 export interface NormalizedOutline {
   data: CurationOutlineData;
-  /** 人话描述的结构缺口，按发现顺序。空数组表示模型这次给全了。 */
-  gaps: string[];
+  /** 结构缺口，按发现顺序。空数组表示模型这次给全了。 */
+  gaps: OutlineGap[];
 }
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
@@ -37,11 +56,11 @@ function label(index: number, title: unknown, kind: string): string {
 }
 
 export function normalizeCurationOutline(raw: unknown): NormalizedOutline {
-  const gaps: string[] = [];
+  const gaps: OutlineGap[] = [];
   const src = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 
   if (!Array.isArray(src.areas)) {
-    gaps.push("整份大纲缺少部分（areas）列表");
+    gaps.push({ text: "整份大纲缺少部分（areas）列表", kind: "areas", areaIndex: -1 });
   }
 
   const areas: Area[] = arr<Record<string, unknown>>(src.areas).map((rawArea, ai) => {
@@ -51,19 +70,30 @@ export function normalizeCurationOutline(raw: unknown): NormalizedOutline {
     // 空数组和缺字段后果完全一样：下游一律按「组」逐个生成，没有展示单元的部分
     // 会整个掉队——不产出提示词、不进导出表，该部分的专项设计（如 04 序厅设计）
     // 也无处挂载。所以两者都要报，不能只判 Array.isArray。
-    if (!Array.isArray(a.units) || a.units.length === 0) gaps.push(`${where} 没有展示单元`);
-    if (!str(a.content).trim()) gaps.push(`${where} 缺少布展大纲正文`);
+    if (!Array.isArray(a.units) || a.units.length === 0) {
+      gaps.push({ text: `${where} 没有展示单元`, kind: "units", areaIndex: ai });
+    }
+    if (!str(a.content).trim()) {
+      gaps.push({ text: `${where} 缺少布展大纲正文`, kind: "content", areaIndex: ai });
+    }
 
     const units: Unit[] = arr<Record<string, unknown>>(a.units).map((rawUnit, ui) => {
       const u = (rawUnit && typeof rawUnit === "object" ? rawUnit : {}) as Record<string, unknown>;
       const uWhere = `${where} / ${label(ui, u.title, "单元")}`;
 
-      if (!str(u.content).trim()) gaps.push(`${uWhere} 缺少布展大纲正文`);
+      if (!str(u.content).trim()) {
+        gaps.push({ text: `${uWhere} 缺少布展大纲正文`, kind: "content", areaIndex: ai, unitIndex: ui });
+      }
 
       // subPartitions 缺失是合法形态（单元未再细分），不记为 gap。
       const subPartitions: SubPartition[] = arr<Record<string, unknown>>(u.subPartitions).map((rawSp, si) => {
         const s = (rawSp && typeof rawSp === "object" ? rawSp : {}) as Record<string, unknown>;
-        if (!str(s.content).trim()) gaps.push(`${uWhere} / ${label(si, s.title, "组")} 缺少布展大纲正文`);
+        if (!str(s.content).trim()) {
+          gaps.push({
+            text: `${uWhere} / ${label(si, s.title, "组")} 缺少布展大纲正文`,
+            kind: "content", areaIndex: ai, unitIndex: ui, spIndex: si,
+          });
+        }
         return {
           id: str(s.id) || `sp-${ai + 1}-${ui + 1}-${si + 1}`,
           title: str(s.title),

@@ -571,6 +571,9 @@ export async function runAgentStage(
 
       const outputType = stage === "curation" ? "outline" : "spatial";
 
+      // 记录每次请求的规模。模型漏写字段（如某个组没有正文）时，此前只能猜「是不是
+      // 资料太多导致的」——提示词长度与 finish_reason 在成功路径上根本没被记录过。
+      // 有了这两个数，几次之后规律自然浮现，不必再靠推测。
       // 重试逻辑收在 llmJsonRetry 里：那一层能用假模型精确制造各种失败序列来验证，
       // 留在这里只能靠「等模型哪天真写坏」。这里只负责把 callLLM 绑成它要的 call。
       const callJson = (prompt: string, label: string): Promise<unknown> =>
@@ -578,6 +581,12 @@ export async function runAgentStage(
           model: effectiveModel,
           log,
           onRetry: () => db.saveTask(currentTask),
+          onSuccess: (m) =>
+            log(
+              `📊 ${label}：提示词 ${m.promptChars.toLocaleString()} 字符，` +
+              `响应 ${m.responseChars.toLocaleString()} 字符，` +
+              `finish_reason=${m.finishReason ?? "未提供"}，尝试 ${m.attempts} 次。`
+            ),
           call: async (p) => {
             let finishReason: string | null = null;
             const text = await callLLM(

@@ -409,12 +409,13 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
    * 只返回文本，写回哪个字段由编辑器决定——这样服务端不必碰未保存的编辑状态。
    */
   const handleFillGap = async (
-    level: "area" | "unit" | "sp",
+    level: "area" | "unit" | "sp" | "newUnit",
     context: Record<string, unknown>
-  ): Promise<string> => {
+  ): Promise<{ text: string; title?: string }> => {
     const label =
       level === "sp" ? `补写组「${context.spTitle ?? ""}」`
       : level === "unit" ? `补写单元「${context.unitTitle ?? ""}」`
+      : level === "newUnit" ? `为部分「${context.areaTitle ?? ""}」提议展示单元`
       : `补写部分「${context.areaTitle ?? ""}」`;
 
     const body: Record<string, unknown> = { level, context };
@@ -436,6 +437,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       const decoder = new TextDecoder();
       let buffer = "";
       let result = "";
+      let resultTitle: string | undefined;
       let failure = "";
 
       while (true) {
@@ -449,12 +451,12 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           if (!line.startsWith("data: ")) continue;
           const payload = line.slice(6).trim();
           if (!payload) continue;
-          let event: { type?: string; text?: string; msg?: string };
+          let event: { type?: string; text?: string; msg?: string; title?: string };
           try { event = JSON.parse(payload); } catch { continue; }
 
           if (event.type === "log") setLogs((p) => [...p, event.text ?? ""]);
           else if (event.type === "chunk") setStreamingText((p) => p + (event.text ?? ""));
-          else if (event.type === "done") result = event.text ?? "";
+          else if (event.type === "done") { result = event.text ?? ""; resultTitle = event.title; }
           else if (event.type === "error") failure = event.msg ?? "补写失败";
         }
       }
@@ -464,7 +466,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         // 流正常结束却没拿到 done —— 多半是连接中途断了。说清楚，不要含糊成「空内容」。
         throw new Error("补写流已结束但没有收到结果，可能是连接中断，请重试。");
       }
-      return result;
+      return { text: result, title: resultTitle };
     } finally {
       setFillingGapLabel("");
     }

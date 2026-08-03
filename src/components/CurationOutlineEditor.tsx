@@ -38,7 +38,7 @@ interface Props {
    * 由页面注入而不是本组件直接 fetch：模型的选择与密钥在页面的运行参数里，
    * 编辑器不该知道这些。不传则不显示「补全」按钮，功能优雅缺席。
    */
-  onFillGap?: (level: GapLevel, context: GapFillContext) => Promise<string>;
+  onFillGap?: (level: GapLevel, context: GapFillContext) => Promise<{ text: string; title?: string }>;
 }
 
 // ─────────────────── Constants ───────────────────
@@ -254,6 +254,52 @@ export default function CurationOutlineEditor({ initialData, onSave, saving, onF
     setExpanded((p) => ({ ...p, [id]: true }));
     triggerToast("已添加展示单元");
   };
+  /**
+   * 让模型为一个没有展示单元的部分提议**一个**单元，连标题带正文一次加进去。
+   *
+   * 刻意只加 1 个：单元怎么划是策展决策，会直接决定 06/07 为该部分生成几张
+   * 效果图。给 1 个起步、用户随时改名或再加，比让模型一口气划出三四个更可控。
+   * 标题为空时保留空标题——模型没按格式给，随手编一个属于伪造内容。
+   */
+  const suggestUnit = async (gap: OutlineGap) => {
+    if (!onFillGap || gap.kind !== "units") return;
+    const key = `units-${gap.areaIndex}`;
+    setFillingKey(key);
+    setFillError("");
+    try {
+      const area = outline.areas[gap.areaIndex];
+      const { text, title } = await onFillGap("newUnit", {
+        museumName: outline.name,
+        theme: outline.theme,
+        curationOutline: outline.curationOutline,
+        areaTitle: area?.title,
+        areaContent: area?.content,
+      });
+
+      const n = deepCopy(outline);
+
+      // 用序号而非时间戳：与 normalizeCurationOutline 补 id 的约定一致
+      // （unit-<部分序号>-<单元序号>），可读、可预期；顺带避开 react-hooks/purity
+      // 对 await 之后调用 Date.now() 的告警。逐个避让已占用的 id，防止删了再加时撞号。
+      const taken = new Set(n.areas.flatMap((a) => (a.units ?? []).map((u) => u.id)));
+      let seq = n.areas[gap.areaIndex].units.length + 1;
+      while (taken.has(`unit-${gap.areaIndex + 1}-${seq}`)) seq += 1;
+      const id = `unit-${gap.areaIndex + 1}-${seq}`;
+
+      n.areas[gap.areaIndex].units.push({
+        id, title: title ?? "", style: "", content: text, subPartitions: [],
+      });
+      setOutline(n);
+      setExpanded((p) => ({ ...p, [id]: true }));
+      setToast(title ? `已添加单元「${title}」，请检查后保存` : "已添加单元（标题待填），请检查后保存");
+      setTimeout(() => setToast(""), 3000);
+    } catch (e: unknown) {
+      setFillError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setFillingKey("");
+    }
+  };
+
   const deleteUnit = (aIdx: number, uIdx: number) => {
     const n = deepCopy(outline);
     n.areas[aIdx].units.splice(uIdx, 1);
@@ -280,7 +326,7 @@ export default function CurationOutlineEditor({ initialData, onSave, saving, onF
       const sp = gap.spIndex !== undefined && unit ? unit.subPartitions?.[gap.spIndex] : undefined;
       const level: GapLevel = sp ? "sp" : unit ? "unit" : "area";
 
-      const text = await onFillGap(level, {
+      const { text } = await onFillGap(level, {
         museumName: outline.name,
         theme: outline.theme,
         curationOutline: outline.curationOutline,
@@ -369,23 +415,29 @@ export default function CurationOutlineEditor({ initialData, onSave, saving, onF
           </div>
           <ul className="text-[12px] text-amber-200/80 leading-relaxed pl-6 flex flex-col gap-1">
             {gaps.slice(0, 8).map((g, i) => {
-              const key = `${g.areaIndex}-${g.unitIndex ?? ""}-${g.spIndex ?? ""}`;
+              const key = g.kind === "units"
+                ? `units-${g.areaIndex}`
+                : `${g.areaIndex}-${g.unitIndex ?? ""}-${g.spIndex ?? ""}`;
               const busy = fillingKey === key;
               return (
                 <li key={i} className="flex items-start gap-2">
                   <span className="mt-[3px] w-1 h-1 rounded-full bg-amber-300/70 shrink-0" />
                   <span className="flex-1">{g.text}</span>
-                  {/* 只有缺正文能定向补全。缺展示单元要人来决定划几个、怎么划，
-                      让模型代劳等于替用户做策展决策。 */}
-                  {onFillGap && g.kind === "content" && (
+                  {/* 缺正文 → 直接补写。缺展示单元 → 只提议 1 个单元起步：
+                      划几个、怎么划是策展决策，会决定 06/07 出几张图，不让模型
+                      一口气拍板；用户随时改名或再加。 */}
+                  {onFillGap && (g.kind === "content" || g.kind === "units") && (
                     <button
-                      onClick={() => fillGap(g)}
+                      onClick={() => (g.kind === "units" ? suggestUnit(g) : fillGap(g))}
                       disabled={!!fillingKey}
+                      title={g.kind === "units" ? "让模型提议 1 个展示单元（含标题与正文），之后可改名或再加" : undefined}
                       className="shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold
                                  bg-amber-400/15 text-amber-200 hover:bg-amber-400/25 disabled:opacity-40
                                  disabled:cursor-not-allowed transition-colors"
                     >
-                      {busy ? <><Loader2 className="h-3 w-3 animate-spin" />补写中</> : <><Sparkles className="h-3 w-3" />补全</>}
+                      {busy
+                        ? <><Loader2 className="h-3 w-3 animate-spin" />{g.kind === "units" ? "生成中" : "补写中"}</>
+                        : <><Sparkles className="h-3 w-3" />{g.kind === "units" ? "补一个单元" : "补全"}</>}
                     </button>
                   )}
                 </li>

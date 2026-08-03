@@ -4,7 +4,7 @@ import { resolveModelOverride } from "@/lib/modelResolve";
 import { db } from "@/lib/db";
 import type { ApiKeyStore } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
-import { buildGapFillPrompt, minCharsFor } from "@/lib/gapFillPrompt";
+import { buildGapFillPrompt, minCharsFor, parseNewUnitResponse } from "@/lib/gapFillPrompt";
 import type { GapLevel, GapFillContext } from "@/lib/gapFillPrompt";
 
 /**
@@ -27,8 +27,10 @@ import type { GapLevel, GapFillContext } from "@/lib/gapFillPrompt";
 const SYSTEM_PROMPT =
   "你是资深展馆策展人。你只输出被要求的那一段正文本身，不加任何前言、标题、编号、引号或 Markdown 包裹。";
 
-const LEVELS: readonly GapLevel[] = ["area", "unit", "sp"];
-const LEVEL_LABEL: Record<GapLevel, string> = { area: "部分", unit: "展示单元", sp: "组" };
+const LEVELS: readonly GapLevel[] = ["area", "unit", "sp", "newUnit"];
+const LEVEL_LABEL: Record<GapLevel, string> = {
+  area: "部分", unit: "展示单元", sp: "组", newUnit: "新增展示单元",
+};
 
 /** 中文约 1 字符 ≈ 1 token，按下限的 4 倍留余量，并保证一个下限值。 */
 function maxTokensFor(level: GapLevel): number {
@@ -117,6 +119,18 @@ export async function POST(
         }
 
         console.log(`[fill-gap:${id}] ✅ 模型返回 ${cleaned.length} 字符，耗时 ${elapsed}s`);
+
+        if (level === "newUnit") {
+          const { title, content } = parseNewUnitResponse(cleaned);
+          if (!title) {
+            // 标题留空是刻意的（见 parseNewUnitResponse）：随手编一个属于伪造内容。
+            send({ type: "log", text: "⚠️ 模型未按格式给出单元标题，正文已保留，请自行补一个标题。" });
+          }
+          send({ type: "log", text: `✅ 已提议 1 个展示单元${title ? `「${title}」` : ""}，耗时 ${elapsed}s。请检查后保存。` });
+          send({ type: "done", text: content, title });
+          return;
+        }
+
         send({ type: "log", text: `✅ 已补写 ${cleaned.length} 字，耗时 ${elapsed}s。请检查后保存。` });
         send({ type: "done", text: cleaned });
       } catch (err: unknown) {

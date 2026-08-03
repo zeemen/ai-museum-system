@@ -14,8 +14,15 @@
  * 层级的字数下限沿用策展提示词里的规定：部分≥300、单元≥200、组≥150。
  */
 
-/** 要补的是哪一级。层级决定字数下限与写作视角。 */
-export type GapLevel = "area" | "unit" | "sp";
+/**
+ * 要补的是哪一级。层级决定字数下限与写作视角。
+ *
+ * newUnit 与其它三种不同：它不是补一段已有位置的正文，而是为一个没有展示单元
+ * 的部分提议一个单元（标题 + 正文）。刻意限定「只提 1 个」——单元怎么划是策展
+ * 决策，会直接决定 06/07 为该部分生成几张效果图，不该由模型替用户拍板。给 1 个
+ * 起步、用户随时改名或再加，比它一口气划出三四个更可控。
+ */
+export type GapLevel = "area" | "unit" | "sp" | "newUnit";
 
 export interface GapFillContext {
   /** 展馆名称、核心主题、策展总纲——让补出来的这段接得住整体调性。 */
@@ -34,8 +41,8 @@ export interface GapFillContext {
   siblingTitles?: string[];
 }
 
-const MIN_CHARS: Record<GapLevel, number> = { area: 300, unit: 200, sp: 150 };
-const LEVEL_NAME: Record<GapLevel, string> = { area: "部分", unit: "展示单元", sp: "组" };
+const MIN_CHARS: Record<GapLevel, number> = { area: 300, unit: 200, sp: 150, newUnit: 200 };
+const LEVEL_NAME: Record<GapLevel, string> = { area: "部分", unit: "展示单元", sp: "组", newUnit: "展示单元" };
 
 function section(title: string, body: string | undefined): string {
   const t = (body ?? "").trim();
@@ -52,9 +59,48 @@ export function minCharsFor(level: GapLevel): number {
  * 刻意反复强调「只输出正文」：这段文本会被直接写进编辑器的输入框，任何寒暄、
  * 标题、Markdown 包裹都会变成用户要手工删掉的垃圾。
  */
+/**
+ * 把「提议一个新单元」的响应拆成标题与正文。
+ *
+ * 约定第一行是标题、其余是正文。不套 JSON——两个短字段而已，套一层只是凭空多
+ * 一种失败模式（引号未转义、括号未配平），这个产品已经为那类故障付过学费。
+ *
+ * 模型没按格式分行时，把全文当正文、标题留空：留空是诚实的（用户一眼看见要填），
+ * 而随手编一个标题属于伪造内容，正是本产品明令不做的事。
+ */
+export function parseNewUnitResponse(raw: string): { title: string; content: string } {
+  const lines = raw.trim().split("\n");
+  const first = (lines[0] ?? "").trim().replace(/^(标题|单元标题)\s*[:：]\s*/, "");
+  const rest = lines.slice(1).join("\n").trim();
+
+  // 只有一行，或第一行长得像正文而不像标题 → 整体作为正文，标题留空。
+  if (!rest || first.length > 40) return { title: "", content: raw.trim() };
+  return { title: first, content: rest };
+}
+
 export function buildGapFillPrompt(level: GapLevel, ctx: GapFillContext): string {
   const minChars = MIN_CHARS[level];
   const levelName = LEVEL_NAME[level];
+
+  if (level === "newUnit") {
+    return `你是资深展馆策展人。下面这个部分目前没有任何展示单元，需要你提议一个。
+
+${section("展馆名称", ctx.museumName)}${section("核心主题", ctx.theme)}${section("策展总纲", ctx.curationOutline)}${section(`该部分「${ctx.areaTitle ?? ""}」的布展大纲`, ctx.areaContent)}
+【任务】
+为部分「${ctx.areaTitle ?? ""}」提议**一个**展示单元。
+
+【要求】
+1. 只提 1 个单元，不要给出多个方案，也不要把它拆成若干单元。
+   若该部分内容体量确实需要更多单元，由用户自行增补——这是策展决策。
+2. 单元标题简洁凝练，不超过 20 字。
+3. 正文写这个单元展示什么内容、如何组织叙事、观众获得什么认知，不少于 ${minChars} 字。
+4. 不写空间做法与灯光材质，那是后续模块的事；不出现"S级/A级/B级"这类内部分级字样。
+
+【输出格式】
+第一行只写单元标题（不加"标题："等前缀、不加引号）。
+第二行起写正文。
+除此之外不要输出任何内容——你的输出会被直接拆成标题与正文填入表单。`;
+  }
 
   const target =
     level === "area" ? `部分「${ctx.areaTitle ?? ""}」`

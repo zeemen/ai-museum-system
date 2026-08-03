@@ -418,10 +418,28 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data?.error ?? `补写请求失败（${res.status}）`);
+    // 先取文本再试解析：失败响应未必是本接口发的（Railway 边缘代理超时也会返回
+    // 502，其 JSON 里没有 error 字段），直接 res.json() 拿不到就只剩一个状态码，
+    // 真正的原因全丢了。保留原文才有得查。
+    const raw = await res.text();
+    let data: { text?: unknown; error?: unknown } | null = null;
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      /* 非 JSON（多半是代理返回的 HTML 错误页），下面用原文报出 */
+    }
+
+    if (!res.ok) {
+      const detail = typeof data?.error === "string" && data.error ? data.error : null;
+      throw new Error(
+        detail ??
+          `HTTP ${res.status}，且响应里没有错误说明——通常是网关超时或服务异常，` +
+          `不是本接口返回的。原始响应：${raw.slice(0, 300) || "（空）"}`
+      );
+    }
+
     if (typeof data?.text !== "string" || !data.text.trim()) {
-      throw new Error("模型返回了空内容，请重试。");
+      throw new Error(`响应里没有可用文本。原始响应：${raw.slice(0, 300) || "（空）"}`);
     }
     return data.text;
   };

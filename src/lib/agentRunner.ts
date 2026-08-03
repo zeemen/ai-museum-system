@@ -1,16 +1,8 @@
 import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
 import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
-import { describeJsonFailure, isRetryableJsonFailure } from "./jsonDiagnostics";
 import { generateCurationInChunks, AREAS_PER_CHUNK } from "./curationChunked";
-
-/**
- * 重试已用尽，且失败确属「模型把 JSON 写坏了」这一类。
- *
- * 与普通 Error 分开，是为了让上层能区分「换个打法还有救」（格式问题 → 改走
- * 分批生成）和「换什么打法都没用」（Key 失效、余额不足、撞输出上限）。
- */
-class JsonFormatFailure extends Error {}
+import { callJsonWithRetry, JsonFormatFailure, MAX_JSON_ATTEMPTS } from "./llmJsonRetry";
 import { Agent, setGlobalDispatcher } from "undici";
 
 // LLM 调用可能长时间生成（大上下文/推理型模型）。关闭 undici 默认 300s 的
@@ -73,28 +65,6 @@ const RETIRED_MODELS: Record<string, string> = {
   "deepseek-reasoner": "deepseek-v4-flash 或 deepseek-v4-pro",
 };
 
-/**
- * JSON 解析最多尝试几次（含首次）。
- *
- * 几万字符的嵌套 JSON 里夹着大量中文标点，模型偶发写坏括号或引号是常态而非
- * 异常。此前一次失败就把整份输出丢弃、让用户手工重点一次——这里把那步自动化。
- */
-const MAX_JSON_ATTEMPTS = 3;
-
-/** 从模型响应里取出 JSON 主体：剥掉 ``` 围栏，以及前后可能夹带的说明文字。 */
-function extractJsonBlock(responseText: string): string {
-  let jsonStr = responseText.trim();
-  if (jsonStr.includes("```")) {
-    const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-    if (match) jsonStr = match[1].trim();
-  }
-  if (!jsonStr.startsWith("{")) {
-    const first = jsonStr.indexOf("{");
-    const last = jsonStr.lastIndexOf("}");
-    if (first >= 0 && last > first) jsonStr = jsonStr.slice(first, last + 1);
-  }
-  return jsonStr;
-}
 const PROVIDER_MAX_TOKENS: Record<string, number> = {
   gemini: 8192,
   openai: 16384,
@@ -599,58 +569,30 @@ export async function runAgentStage(
 
       const outputType = stage === "curation" ? "outline" : "spatial";
 
-      /**
-       * 发一次请求并把响应解析成 JSON，格式出错时自动重试。
-       *
-       * 仍然没有修补、没有模板：两者都会把失败的运行标成 done 存库，让它和成功的
-       * 运行在产物里无法区分，下游阶段还会把顶替内容当成模型输出继续用。
-       *
-       * 但「不顶替」不等于「一次写坏就整份丢弃」。重问一次拿到的依旧是模型的真实
-       * 输出，没有任何伪造。不可能靠重试解决的失败（空响应、撞上限）不重试，判定
-       * 见 isRetryableJsonFailure。每次重试都写进日志，过程可见。
-       *
-       * 重试耗尽且失败确属「格式问题」时抛 JsonFormatFailure，让调用方能据此改走
-       * 分批生成；Key 失效、撞上限这类抛普通 Error——换成分批也一样过不去。
-       */
-      const callJson = async (prompt: string, label: string): Promise<unknown> => {
-        for (let attempt = 1; ; attempt++) {
-          let finishReason: string | null = null;
-          const responseText = await callLLM(
-            effectiveProvider,
-            effectiveModel,
-            systemPrompt,
-            prompt,
-            effectiveTemperature,
-            effectiveMaxTokens,
-            effectiveKeys,
-            onToken,
-            undefined,
-            (meta) => { finishReason = meta.finishReason; }
-          );
-
-          const jsonStr = extractJsonBlock(responseText);
-
-          try {
-            const parsed = JSON.parse(jsonStr);
-            if (attempt > 1) log(`✅ ${label}：第 ${attempt} 次尝试解析成功。`);
-            return parsed;
-          } catch (e: unknown) {
-            const detail = describeJsonFailure(jsonStr, e, effectiveModel, finishReason);
-            const retriable = isRetryableJsonFailure(jsonStr, finishReason);
-
-            if (!retriable || attempt >= MAX_JSON_ATTEMPTS) {
-              const tried = attempt > 1 ? `\n（${label}：已自动重试 ${attempt - 1} 次，均未通过）` : "";
-              const message = `${detail}${tried}`;
-              if (retriable) throw new JsonFormatFailure(message);
-              log(`❌ ${message}`);
-              throw new Error(message);
-            }
-
-            log(`⚠️ ${label}：第 ${attempt} 次返回的 JSON 无法解析，正在重新生成（最多 ${MAX_JSON_ATTEMPTS} 次）：\n${detail}`);
-            db.saveTask(currentTask);
-          }
-        }
-      };
+      // 重试逻辑收在 llmJsonRetry 里：那一层能用假模型精确制造各种失败序列来验证，
+      // 留在这里只能靠「等模型哪天真写坏」。这里只负责把 callLLM 绑成它要的 call。
+      const callJson = (prompt: string, label: string): Promise<unknown> =>
+        callJsonWithRetry(prompt, label, {
+          model: effectiveModel,
+          log,
+          onRetry: () => db.saveTask(currentTask),
+          call: async (p) => {
+            let finishReason: string | null = null;
+            const text = await callLLM(
+              effectiveProvider,
+              effectiveModel,
+              systemPrompt,
+              p,
+              effectiveTemperature,
+              effectiveMaxTokens,
+              effectiveKeys,
+              onToken,
+              undefined,
+              (meta) => { finishReason = meta.finishReason; }
+            );
+            return { text, finishReason };
+          },
+        });
 
       let parsedContent: unknown;
       try {

@@ -4,9 +4,10 @@ import React, { useState, useMemo } from "react";
 import {
   ChevronDown, ChevronRight, Plus, Trash2, ArrowUp, ArrowDown,
   Copy, Download, Save, X, Loader2, Check, Table2, Pencil,
-  Star, Layers, LayoutList,
+  Star, Layers, LayoutList, AlertTriangle,
 } from "lucide-react";
 import { getChNum, getAreaLabel } from "@/lib/curationLabels";
+import { normalizeCurationOutline } from "@/lib/normalizeCurationOutline";
 
 // ─────────────────── Types ───────────────────
 // content      = 布展大纲（空间布展/陈列形式，与部分/单元/组一一对应）
@@ -145,7 +146,10 @@ function buildPrompts(data: CurationOutlineData) {
 
 // ─────────────────── Component ───────────────────
 export default function CurationOutlineEditor({ initialData, onSave, saving }: Props) {
-  const [outline, setOutline] = useState<CurationOutlineData>(() => deepCopy(initialData));
+  // 在数据进入组件的边界归一化一次，而不是在十几个访问点各撒一个 `?? []`：
+  // 漏掉任何一个，复发形式都是整页白屏（本组件在 useMemo 里跑，抛错会掀掉整页）。
+  const normalized = useMemo(() => normalizeCurationOutline(deepCopy(initialData)), [initialData]);
+  const [outline, setOutline] = useState<CurationOutlineData>(() => normalized.data);
   const [view, setView] = useState<"editor" | "prompts">("editor");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({ [initialData.areas?.[0]?.id ?? ""]: true });
   const [toast, setToast] = useState("");
@@ -296,6 +300,24 @@ export default function CurationOutlineEditor({ initialData, onSave, saving }: P
 
   return (
     <div className="flex flex-col gap-4">
+      {/* 结构缺口提示：补空数组只是让界面别崩，缺什么必须让人看见——
+          否则残缺大纲会以「完整成品」的样子一路流到 02–07。 */}
+      {normalized.gaps.length > 0 && (
+        <div className="glass-panel p-3.5 rounded-xl border border-amber-500/30 bg-amber-500/5 flex flex-col gap-1.5">
+          <div className="flex items-center gap-2 text-amber-300 text-sm font-semibold">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            模型这次的大纲有 {normalized.gaps.length} 处结构缺口，已按空内容占位以便继续编辑
+          </div>
+          <ul className="text-[12px] text-amber-200/80 leading-relaxed pl-6 list-disc">
+            {normalized.gaps.slice(0, 8).map((g, i) => <li key={i}>{g}</li>)}
+            {normalized.gaps.length > 8 && <li>…另有 {normalized.gaps.length - 8} 处</li>}
+          </ul>
+          <p className="text-[11px] text-amber-200/60 pl-6">
+            可直接在下方补写，或调整参数后重新生成。
+          </p>
+        </div>
+      )}
+
       {/* Tabs */}
       <div className="flex items-center gap-1 glass-panel p-1 rounded-xl">
         {([["editor", Pencil, "编辑大纲"], ["prompts", Table2, "提示词表"]] as const).map(([v, Icon, label]) => (

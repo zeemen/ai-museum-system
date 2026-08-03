@@ -1,7 +1,7 @@
 import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
 import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
-import { describeJsonFailure } from "./jsonDiagnostics";
+import { describeJsonFailure, isRetryableJsonFailure } from "./jsonDiagnostics";
 import { Agent, setGlobalDispatcher } from "undici";
 
 // LLM 调用可能长时间生成（大上下文/推理型模型）。关闭 undici 默认 300s 的
@@ -42,14 +42,50 @@ const DEFAULT_API_BASES: Record<string, string> = {
 };
 
 // max_tokens（输出）上限本质按「模型」而非「供应商」：同一供应商不同模型差异极大
-// （deepseek-chat 仅 8192，而 deepseek-v4-pro 达 384000）。先查模型表，再退供应商默认。
+// （供应商默认才 8192，而 deepseek-v4-pro 达 384000）。先查模型表，再退供应商默认。
 const MODEL_MAX_TOKENS: Record<string, number> = {
   // V4 pro 与 flash 在 DeepSeek 定价文档中共用同一行「MAXIMUM: 384K」。
   // flash 此前漏登记，落到 deepseek 供应商默认的 8192——比真实上限低 47 倍。
+  // 注意 384K 与 1M 上下文共用同一个信封，不能相加。
   "deepseek-v4-pro": 384000,
   "deepseek-v4-flash": 384000,
-  "deepseek-reasoner": 65536,
 };
+
+/**
+ * 已停服的模型 ID → 该改选什么。
+ *
+ * DeepSeek 于 2026-07-24 15:59 UTC 下线 deepseek-chat / deepseek-reasoner，
+ * 二者分别是 deepseek-v4-flash 的非思考／思考模式。老项目里存着这两个名字，
+ * 直接发出去只会拿回供应商一句语焉不详的报错，用户无从下手，所以在发请求前
+ * 就明说该换成什么。这里刻意不做静默改写——换模型会改变输出，得由用户自己定。
+ */
+const RETIRED_MODELS: Record<string, string> = {
+  "deepseek-chat": "deepseek-v4-flash",
+  "deepseek-reasoner": "deepseek-v4-flash 或 deepseek-v4-pro",
+};
+
+/**
+ * JSON 解析最多尝试几次（含首次）。
+ *
+ * 几万字符的嵌套 JSON 里夹着大量中文标点，模型偶发写坏括号或引号是常态而非
+ * 异常。此前一次失败就把整份输出丢弃、让用户手工重点一次——这里把那步自动化。
+ */
+const MAX_JSON_ATTEMPTS = 3;
+
+/** 从模型响应里取出 JSON 主体：剥掉 ``` 围栏，以及前后可能夹带的说明文字。 */
+function extractJsonBlock(responseText: string): string {
+  let jsonStr = responseText.trim();
+  if (jsonStr.includes("```")) {
+    const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if (match) jsonStr = match[1].trim();
+  }
+  if (!jsonStr.startsWith("{")) {
+    const first = jsonStr.indexOf("{");
+    const last = jsonStr.lastIndexOf("}");
+    if (first >= 0 && last > first) jsonStr = jsonStr.slice(first, last + 1);
+  }
+  return jsonStr;
+}
 const PROVIDER_MAX_TOKENS: Record<string, number> = {
   gemini: 8192,
   openai: 16384,
@@ -500,6 +536,17 @@ export async function runAgentStage(
     const isRealApiConfigured = hasOverride || (config && config.provider !== "local" && keys[config.provider as keyof typeof keys]);
 
     if (isRealApiConfigured) {
+      // 停服的模型名要在发请求之前拦下：直接发出去只会拿回供应商一句语焉不详的
+      // 报错，用户看不出该改什么。老项目的运行参数里存着这些名字，改默认值救不了。
+      const replacement = RETIRED_MODELS[effectiveModel];
+      if (replacement) {
+        const detail =
+          `模型「${effectiveModel}」已于 2026-07-24 停止服务，无法调用。` +
+          `请在「运行参数设置」中改选 ${replacement} 后重新生成。`;
+        log(`❌ ${detail}`);
+        throw new Error(detail);
+      }
+
       log(`Invoking live LLM using supplier "${effectiveProvider}" and model "${effectiveModel}"...`);
       db.saveTask(currentTask);
 
@@ -540,44 +587,50 @@ export async function runAgentStage(
 
       const onToken = onStream ? (chunk: string) => emit("chunk", chunk) : undefined;
 
-      let finishReason: string | null = null;
-      const responseText = await callLLM(
-        effectiveProvider,
-        effectiveModel,
-        systemPrompt,
-        userPrompt,
-        effectiveTemperature,
-        effectiveMaxTokens,
-        effectiveKeys,
-        onToken,
-        undefined,
-        (meta) => { finishReason = meta.finishReason; }
-      );
-
-      // Extract JSON from LLM response — handle code blocks, preamble, and trailing text
-      let jsonStr = responseText.trim();
-      if (jsonStr.includes("```")) {
-        const match = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-        if (match) jsonStr = match[1].trim();
-      }
-      if (!jsonStr.startsWith("{")) {
-        const first = jsonStr.indexOf("{");
-        const last = jsonStr.lastIndexOf("}");
-        if (first >= 0 && last > first) jsonStr = jsonStr.slice(first, last + 1);
-      }
-
       const outputType = stage === "curation" ? "outline" : stage === "space_design" ? "spatial" : "prompts";
       let parsedContent: unknown;
-      try {
-        parsedContent = JSON.parse(jsonStr);
-      } catch (e: unknown) {
-        // No repair, no template. Both used to mark the task "done" and save the
-        // result, so a failed run was indistinguishable from a good one — and
-        // every later stage read the substituted content as if the model had
-        // produced it. Failing here is what makes the problem visible.
-        const detail = describeJsonFailure(jsonStr, e, effectiveModel, finishReason);
-        log(`❌ ${detail}`);
-        throw new Error(detail);
+
+      // 仍然没有修补、没有模板：两者都会把失败的运行标成 done 存库，让它和成功的
+      // 运行在产物里无法区分，下游阶段还会把顶替内容当成模型输出继续用。
+      //
+      // 但「不顶替」不等于「一次写坏就整份丢弃」。重问一次拿到的依旧是模型的真实
+      // 输出，没有任何伪造，所以这里自动重试——用户此前只能手工重点一次，代码在
+      // 让人做它本该自己做的事。不可能靠重试解决的失败（空响应、撞上限）不重试，
+      // 判定见 isRetryableJsonFailure。每次重试都写进日志，过程可见。
+      for (let attempt = 1; ; attempt++) {
+        let finishReason: string | null = null;
+        const responseText = await callLLM(
+          effectiveProvider,
+          effectiveModel,
+          systemPrompt,
+          userPrompt,
+          effectiveTemperature,
+          effectiveMaxTokens,
+          effectiveKeys,
+          onToken,
+          undefined,
+          (meta) => { finishReason = meta.finishReason; }
+        );
+
+        const jsonStr = extractJsonBlock(responseText);
+
+        try {
+          parsedContent = JSON.parse(jsonStr);
+          if (attempt > 1) log(`✅ 第 ${attempt} 次尝试解析成功。`);
+          break;
+        } catch (e: unknown) {
+          const detail = describeJsonFailure(jsonStr, e, effectiveModel, finishReason);
+          const retriable = isRetryableJsonFailure(jsonStr, finishReason);
+
+          if (!retriable || attempt >= MAX_JSON_ATTEMPTS) {
+            const tried = attempt > 1 ? `\n（已自动重试 ${attempt - 1} 次，均未通过）` : "";
+            log(`❌ ${detail}${tried}`);
+            throw new Error(`${detail}${tried}`);
+          }
+
+          log(`⚠️ 第 ${attempt} 次返回的 JSON 无法解析，正在重新生成（最多 ${MAX_JSON_ATTEMPTS} 次）：\n${detail}`);
+          db.saveTask(currentTask);
+        }
       }
 
       output = {

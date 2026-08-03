@@ -60,6 +60,28 @@ export function hitOutputCeiling(finishReason: string | null | undefined): boole
 }
 
 /**
+ * 这次解析失败，重新问一次模型有没有可能好转。
+ *
+ * 重试拿到的仍是模型的真实输出，不是模板顶替，所以与「出错也不回退」不冲突。
+ * 但只有「模型偶发笔误」这一类值得重试；另外两类重试必然重蹈覆辙，还白烧一次
+ * 调用、白等一次长响应：
+ *
+ *   - 空响应 → Key 失效／欠费／模型名写错，是配置问题，重试一百次也是空的。
+ *   - 撞上限（finish_reason=length）→ 同样的参数再来一次同样会被截断。
+ *     出路是调大 maxTokens 或减少展区/单元数，不是重试。
+ *
+ * 其余情况（模型正常收尾却写出非法 JSON）才返回 true。
+ */
+export function isRetryableJsonFailure(
+  jsonStr: string,
+  finishReason: string | null | undefined
+): boolean {
+  if (jsonStr.trim().length === 0) return false;
+  if (hitOutputCeiling(finishReason)) return false;
+  return true;
+}
+
+/**
  * Build the message thrown when a model response will not parse. There is no
  * fallback by design: a repaired or templated result looks like a successful
  * run and silently corrupts every downstream stage that reads this output.
@@ -87,10 +109,16 @@ export function describeJsonFailure(
   const endedEarly = isPrematureEnd(error) || (position !== null && position >= jsonStr.length - 1);
 
   // Malformed in the middle: length was never the issue, whatever the reason.
+  //
+  // 不在这里断言具体成因。早先这句写死「常见原因是字符串内的半角引号未转义」，
+  // 而线上第一例真实故障是模型在 21656 字符处多闭了一层 `]`——括号配平错误，
+  // 与引号无关。照着这句去查的人会被带偏。列出可能性、把摘录摆出来让人自己看，
+  // 比替人下判断有用。
   if (!endedEarly && position !== null) {
     return (
       `模型返回的 JSON 在第 ${position} 个字符处格式有误${where}。` +
-      `出错位置不在结尾，因此与输出上限无关——常见原因是字符串内的半角引号未转义。重试一次通常即可。\n` +
+      `出错位置不在结尾，因此与输出上限无关——括号配平错误、字符串内引号未转义都会这样，` +
+      `具体看下方摘录。这类是模型偶发笔误，重试通常即可。\n` +
       `出错位置附近：${excerpt(jsonStr, position)}`
     );
   }

@@ -15,7 +15,8 @@ const MODEL_OPTIONS: Record<string, { label: string; models: string[] }> = {
   },
   deepseek: {
     label: "DeepSeek",
-    models: ["deepseek-chat", "deepseek-reasoner"],
+    // 旧的 deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服。
+    models: ["deepseek-v4-flash", "deepseek-v4-pro"],
   },
   kimi: {
     label: "Kimi",

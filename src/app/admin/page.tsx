@@ -9,7 +9,8 @@ import type { ModelConfig, OptionMenu } from "@/lib/db";
 const MODEL_PRESETS: Record<string, string[]> = {
   gemini: ["gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"],
   openai: ["gpt-4o", "gpt-4o-mini", "o1-mini"],
-  deepseek: ["deepseek-chat", "deepseek-reasoner"],
+  // 旧的 deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服。
+  deepseek: ["deepseek-v4-flash", "deepseek-v4-pro"],
   kimi: ["moonshot-v1-8k", "moonshot-v1-32k"],
   qwen: ["qwen-max", "qwen-plus", "qwen-turbo"],
 };

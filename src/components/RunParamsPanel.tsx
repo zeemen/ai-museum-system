@@ -33,7 +33,9 @@ interface RunParamsPanelProps {
 const MODEL_PRESETS: Record<string, string[]> = {
   gemini: ["gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.0-flash-exp"],
   openai: ["gpt-4o", "gpt-4o-mini", "o1-mini", "o3-mini"],
-  deepseek: ["deepseek-chat", "deepseek-reasoner"],
+  // deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服（分别是 v4-flash 的
+  // 非思考／思考模式）。agentRunner 会在调用前拦下这两个名字并提示改选。
+  deepseek: ["deepseek-v4-flash", "deepseek-v4-pro"],
   kimi: ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"],
   qwen: ["qwen-max", "qwen-plus", "qwen-turbo"],
 };
@@ -49,7 +51,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 const DEFAULT_MODEL: Record<string, string> = {
   gemini: "gemini-2.0-flash",
   openai: "gpt-4o",
-  deepseek: "deepseek-chat",
+  deepseek: "deepseek-v4-flash",
   kimi: "moonshot-v1-32k",
   qwen: "qwen-max",
 };

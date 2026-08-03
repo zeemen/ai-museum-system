@@ -64,28 +64,43 @@ export async function POST(
     ...(modelOverride.apiBase ? { [`${modelOverride.provider}_base`]: modelOverride.apiBase } : {}),
   };
 
+  // 主链路的 log() 写 stdout，这条新路径起初一行日志都没有——于是「补全到底有没有
+  // 真的调模型」在服务端无从查证。补全是最容易让人怀疑「是不是本地拼的」的功能，
+  // 恰恰最该留痕。
+  const prompt = buildGapFillPrompt(level, context);
+  const startedAt = Date.now();
+  console.log(
+    `[fill-gap:${id}] level=${level} 提示词 ${prompt.length} 字符，` +
+    `模型 ${modelOverride.provider}/${modelOverride.modelName}`
+  );
+
   try {
     const text = await callLLM(
       modelOverride.provider,
       modelOverride.modelName,
       SYSTEM_PROMPT,
-      buildGapFillPrompt(level, context),
+      prompt,
       0.7,
       maxTokensFor(level),
       effectiveKeys
     );
 
     const cleaned = text.trim();
+    const elapsed = ((Date.now() - startedAt) / 1000).toFixed(1);
+
     if (!cleaned) {
       // 与产品其余部分一致：不拿占位内容顶替，直接说清楚。
+      console.log(`[fill-gap:${id}] ❌ 模型返回空内容，耗时 ${elapsed}s`);
       return Response.json(
         { error: "模型没有返回内容。请检查 API Key 与账户额度，然后重试。" },
         { status: 502 }
       );
     }
 
+    console.log(`[fill-gap:${id}] ✅ 模型返回 ${cleaned.length} 字符，耗时 ${elapsed}s`);
     return Response.json({ text: cleaned });
   } catch (err: unknown) {
+    console.log(`[fill-gap:${id}] ❌ ${errorMessage(err)}`);
     return Response.json({ error: errorMessage(err) }, { status: 502 });
   }
 }

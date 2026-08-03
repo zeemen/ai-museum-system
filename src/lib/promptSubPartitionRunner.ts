@@ -1,6 +1,7 @@
 import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { effectiveSubPartitions } from "./effectiveSubPartitions";
+import { isCurationFullySynthesized } from "./curationCompletion";
 import type { CurationData, CurationArea, CurationUnit } from "./curationTypes";
 import {
   buildBaseComponents,
@@ -89,6 +90,7 @@ export interface SpSynthParams {
 export function spKey(areaId: string, unitId: string, spId: string): string {
   return `${areaId}/${unitId}/${spId}`;
 }
+
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -453,15 +455,24 @@ export async function runPromptSubPartition(
   const existing = db.getOutput(projectId, "prompt_integration");
   const prevContent = (existing?.content ?? {}) as Record<string, unknown>;
   const prevSps = (prevContent.subPartitions ?? {}) as Record<string, SpSynthResult>;
+  const nextSps = { ...prevSps, [spKey(areaId, unitId, spId)]: result };
   db.saveOutput({
     id: `out_${projectId}_prompt_integration`,
     projectId,
     stage: "prompt_integration",
     type: "prompts",
-    content: { ...prevContent, subPartitions: { ...prevSps, [spKey(areaId, unitId, spId)]: result } },
+    content: { ...prevContent, subPartitions: nextSps },
     isLocked: false,
     updatedAt: new Date().toISOString(),
   });
+
+  // 全部有效组合成完毕才归档。会双向同步：若之后 01 重新生成、多出新的组，
+  // 期望集合随之变大，这里会把状态退回 "prompting"，不让归档标记停留在过期结论上。
+  const nextStatus = isCurationFullySynthesized(curationData, Object.keys(nextSps), spKey) ? "completed" : "prompting";
+  if (project.status !== nextStatus) {
+    project.status = nextStatus;
+    db.saveProject(project);
+  }
 
   return result;
 }

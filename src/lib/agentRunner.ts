@@ -506,6 +506,11 @@ export async function runAgentStage(
   const log = (text: string) => {
     currentTask.logs.push(text);
     emit("log", text);
+    // 同时写一份到 stdout。任务日志存在库里，只有登录进界面、找到那个项目才看得到；
+    // 线上排查的人手里通常只有 Railway 日志。重试与分批降级尤其需要事后可查——
+    // 它们只在偶发格式错时触发，错过就没有第二次现场。
+    // 这里走 log() 的都是里程碑（模型流式输出走的是 emit("chunk")），不会刷屏。
+    console.log(`[agent:${stage}:${projectId}] ${text}`);
   };
 
   try {

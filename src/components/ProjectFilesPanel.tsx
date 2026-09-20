@@ -18,6 +18,8 @@ export interface UploadedFile {
    * 格式不可解析，或解析失败（例如扫描版 PDF）。AI 读不到它的内容。
    */
   hasText?: boolean;
+  /** 是否已作为图片存到卷上。图片没有正文，但会交给视觉模型看。 */
+  hasImage?: boolean;
 }
 
 /**
@@ -25,7 +27,21 @@ export interface UploadedFile {
  * 用户会以为 AI 已经读到了内容——实际只登记了一个文件名。
  */
 export function UnreadBadge({ file }: { file: UploadedFile }) {
-  if (file.url || file.hasText !== false) return null;
+  if (file.url) return null;
+
+  // 图片没有正文，但会作为图像交给视觉模型——那是可用内容，不该报警。
+  if (file.hasImage) {
+    return (
+      <span
+        className="text-[10px] px-1 py-0.5 rounded bg-sky-500/10 text-sky-300/90 border border-sky-500/20 flex-shrink-0"
+        title="已作为图像保存，运行空间设计时会交给视觉模型识读"
+      >
+        视觉模型可读
+      </span>
+    );
+  }
+
+  if (file.hasText !== false) return null;
   return (
     <span
       className="text-[10px] px-1 py-0.5 rounded bg-amber-500/10 text-amber-400/90 border border-amber-500/20 flex-shrink-0"

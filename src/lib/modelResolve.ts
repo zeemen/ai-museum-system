@@ -58,9 +58,15 @@ function toOverride(cfg: RunModelConfigWire | undefined, keys: ApiKeyStore): Mod
  */
 export function resolveModelOverride(
   body: RunModelBody,
-  materials?: UploadedMaterial[]
+  materials?: UploadedMaterial[],
+  /**
+   * 本次调用是否还会附带 materials 之外的图像（例如建筑图纸）。
+   * 不传会导致「有图纸但没有专业参考资料」的项目被判成纯文字调用，
+   * 结果把图片发给了文字模型。
+   */
+  hasOtherImages = false
 ): ModelOverride | undefined {
-  const kind = materialsToImages(materials).length > 0 ? "visual" : "text";
+  const kind = hasOtherImages || materialsToImages(materials).length > 0 ? "visual" : "text";
   const keys = db.getApiKeys();
 
   // 1. Per-user selection for this kind (fall back to legacy flat fields).

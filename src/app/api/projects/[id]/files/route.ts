@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { authorizeProject } from "@/lib/authz";
+import { deleteImage, isStorableImage, saveImage } from "@/lib/fileStore";
 
 interface FileUploadBody {
   name?: string;
@@ -10,6 +11,12 @@ interface FileUploadBody {
   url?: string;
   type?: string;
   parsedText?: string;
+  /**
+   * 图片的 data URL（data:image/png;base64,...）。仅用于传输——
+   * 服务端解码后写到卷上，db.json 里只留路径，不存这串 base64。
+   */
+  imageDataUrl?: string;
+  mimeType?: string;
 }
 
 export async function POST(
@@ -23,10 +30,26 @@ export async function POST(
     const project = auth.project;
 
     const body = (await req.json()) as FileUploadBody;
-    const { name, size, docTypeLabel, url, type, parsedText } = body;
+    const { name, size, docTypeLabel, url, type, parsedText, imageDataUrl, mimeType } = body;
+
+    const fileId = `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+
+    // 图片落盘，db 里只记相对路径。解析失败不阻断上传——文件记录本身仍然有意义
+    // （资料清单要登记「业主提供了哪些材料」），只是拿不到图给视觉模型看。
+    let imagePath: string | undefined;
+    if (imageDataUrl && isStorableImage(mimeType)) {
+      const comma = imageDataUrl.indexOf(",");
+      if (comma > 0) {
+        try {
+          imagePath = saveImage(id, fileId, mimeType!, Buffer.from(imageDataUrl.slice(comma + 1), "base64"));
+        } catch (err) {
+          console.error("[files] 图片落盘失败:", errorMessage(err));
+        }
+      }
+    }
 
     const file: FileAsset = {
-      id: `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      id: fileId,
       projectId: id,
       name: name ?? url ?? "unknown",
       path: "",
@@ -35,6 +58,8 @@ export async function POST(
       docTypeLabel: docTypeLabel ?? undefined,
       url: url ?? undefined,
       parsedText: parsedText && parsedText.trim() ? parsedText : undefined,
+      imagePath,
+      mimeType: imagePath ? mimeType : undefined,
       status: "success",
       createdAt: new Date().toISOString(),
     };
@@ -73,6 +98,7 @@ export async function DELETE(
       return NextResponse.json({ error: "File not found" }, { status: 404 });
     }
 
+    deleteImage(target.imagePath);
     db.deleteFile(fileId);
 
     // Remove docTypeLabel from sourceDocTypes if no other file uses it

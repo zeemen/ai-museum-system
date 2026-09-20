@@ -2,6 +2,7 @@ import { db, ApiKeyStore } from "./db";
 import { callLLM, AgentStreamCallback, ModelOverride } from "./agentRunner";
 import { getMethodology } from "./methodologies";
 import { materialsToImages } from "./modelResolve";
+import { loadArchDrawings } from "./projectDrawings";
 import { describeJsonFailure } from "./jsonDiagnostics";
 import type { CurationData, CurationArea, CurationUnit, CurationSubPartition, CurationExhibit } from "./curationTypes";
 import type { AreaSizeConfig } from "./areaSizeTypes";
@@ -524,11 +525,26 @@ export async function runSpaceSubAgent(
       : disciplineId === "lighting_design" ? lightingConfig?.materials
       : disciplineId === "digital_design" ? multimediaConfig?.materials
       : undefined;
+
+    // 建筑图纸对每个专业都成立（平面决定动线、层高决定顶面与灯光），
+    // 所以不分专业一律附上，排在专业参考资料之前。
+    const drawings = loadArchDrawings(projectId);
+    if (drawings.length) {
+      emit("log", `[${discipline.label}] 已附建筑图纸 ${drawings.length} 张，交由视觉模型识读`);
+    }
+    const promptWithDrawings = drawings.length
+      ? `【随附建筑图纸 ${drawings.length} 张（图像）】请先据图判读建筑平面、层高、柱网、出入口与动线，`
+        + `再结合下述文字条件推进设计；图纸与文字冲突时以图纸为准，并在结果中说明。
+
+${finalUserPrompt}`
+      : finalUserPrompt;
+
     let finishReason: string | null = null;
     const responseText = await callLLM(
       effectiveProvider, effectiveModel,
-      systemPromptFinal, finalUserPrompt,
-      0.7, 12000, effectiveKeys, onToken, materialsToImages(disciplineMaterials),
+      systemPromptFinal, promptWithDrawings,
+      0.7, 12000, effectiveKeys, onToken,
+      [...drawings, ...materialsToImages(disciplineMaterials)],
       (meta) => { finishReason = meta.finishReason; }
     );
 

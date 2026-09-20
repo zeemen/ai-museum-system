@@ -205,6 +205,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         status: f.status,
         createdAt: f.createdAt,
         hasText: !!(f.parsedText && f.parsedText.trim()),
+        hasImage: !!f.imagePath,
       })));
 
       // Load Stage outputs
@@ -733,6 +734,18 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           if (pr.ok && pdata?.text) parsedText = String(pdata.text);
         } catch { /* 解析失败不阻断上传，仅保留文件元数据 */ }
       }
+      // 图片（含建筑图纸）读成 data URL 一并上传。服务端会把它写到卷上，
+      // db.json 只留路径；调用视觉模型时再读回来。
+      let imageDataUrl: string | undefined;
+      if (file.type.startsWith("image/")) {
+        imageDataUrl = await new Promise<string | undefined>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result ?? "") || undefined);
+          reader.onerror = () => resolve(undefined);
+          reader.readAsDataURL(file);
+        });
+      }
+
       const res = await fetch(`/api/projects/${id}/files`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -742,12 +755,14 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           docTypeLabel,
           type: "file",
           parsedText,
+          imageDataUrl,
+          mimeType: file.type || undefined,
         }),
       });
       if (res.ok) {
         const f = await res.json();
         setFileList((prev) => [
-          { id: f.id, name: f.name, docTypeLabel: f.docTypeLabel, size: f.size, status: f.status, createdAt: f.createdAt, hasText: !!parsedText },
+          { id: f.id, name: f.name, docTypeLabel: f.docTypeLabel, size: f.size, status: f.status, createdAt: f.createdAt, hasText: !!parsedText, hasImage: !!f.imagePath },
           ...prev,
         ]);
       }

@@ -1,5 +1,6 @@
 import fs from "fs";
 import path from "path";
+import { deleteProjectImages } from "./fileStore";
 
 export type UserRole = 'admin' | 'user';
 
@@ -98,6 +99,10 @@ export interface FileAsset {
   docTypeLabel?: string;  // e.g. "[业主提供] 建筑图纸"
   url?: string;           // for URL entries
   parsedText?: string;
+  /** 图片类文件的磁盘相对路径（相对 data/），见 lib/fileStore。不进 db.json 正文。 */
+  imagePath?: string;
+  /** 图片 MIME，调用视觉模型时要带上。 */
+  mimeType?: string;
   tags?: string[];
   status: 'pending' | 'success' | 'error';
   createdAt: string;
@@ -559,6 +564,8 @@ export const db = {
     currentDb.review_feedbacks = currentDb.review_feedbacks.filter(f => f.projectId !== id);
     currentDb.export_artifacts = currentDb.export_artifacts.filter(a => a.projectId !== id);
     writeDb(currentDb);
+    // 图片存在卷上而不在 db 里，必须单独清，否则会永远留在磁盘上。
+    deleteProjectImages(id);
     return currentDb.projects.length < len;
   },
 

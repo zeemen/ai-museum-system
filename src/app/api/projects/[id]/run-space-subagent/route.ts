@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { runSpaceSubAgent, DisciplineId } from "@/lib/spaceAgentRunner";
 import { AgentStreamCallback } from "@/lib/agentRunner";
 import { resolveModelOverride } from "@/lib/modelResolve";
+import { hasArchDrawings } from "@/lib/projectDrawings";
 import type { UploadedMaterial } from "@/lib/designMatchTypes";
 import { errorMessage } from "@/lib/errors";
 import { authorizeProject } from "@/lib/authz";
@@ -31,7 +32,8 @@ export async function POST(
     : disciplineId === "lighting_design" ? lightingConfig?.materials
     : disciplineId === "digital_design" ? multimediaConfig?.materials
     : undefined;
-  const modelOverride = resolveModelOverride(body, disciplineMaterials);
+  // 图纸也是图像：有图纸就必须走视觉模型，否则图片会被发给文字模型。
+  const modelOverride = resolveModelOverride(body, disciplineMaterials, hasArchDrawings(id));
 
   const encoder = new TextEncoder();
 

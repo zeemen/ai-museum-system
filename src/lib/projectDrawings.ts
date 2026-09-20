@@ -5,26 +5,30 @@
 import { db } from "./db";
 import { readImage } from "./fileStore";
 import { ARCH_DRAWING_LABEL } from "./docCategories";
+import { isVisionReadable, visionMimeFor, MAX_DRAWINGS_PER_CALL } from "./drawingFormats";
+
+export { MAX_DRAWINGS_PER_CALL };
 import type { LLMImage } from "./agentRunner";
 
-/**
- * 单次调用最多附带的图纸张数。
- * 图纸按上传顺序取前几张：多模态调用里每张图都要计入 token 与费用，
- * 一次塞十几张既贵又容易超限，也无助于模型抓住重点。
- */
-export const MAX_DRAWINGS_PER_CALL = 6;
+
 
 /** 读取该项目已存盘的建筑图纸。文件缺失的条目直接跳过，不影响其余图纸。 */
 export function loadArchDrawings(projectId: string): LLMImage[] {
+  // 只取视觉模型真能识读的格式。.dwg/.dxf/.svg 同样存在卷上，但各家官方
+  // 支持列表里都没有它们，硬送过去换回的是一次 API 报错而不是识图。
+  // 等将来换上能读懂它们的模型，把格式加进 VISION_EXTENSIONS 即可，原件都还在。
   const candidates = db
     .getProjectFiles(projectId)
-    .filter((f) => f.docTypeLabel === ARCH_DRAWING_LABEL && f.imagePath && f.mimeType);
+    .filter((f) => f.docTypeLabel === ARCH_DRAWING_LABEL && isVisionReadable(f.imagePath));
 
   const images: LLMImage[] = [];
   for (const file of candidates.slice(0, MAX_DRAWINGS_PER_CALL)) {
     const bytes = readImage(file.imagePath as string);
     if (!bytes) continue; // 记录还在但磁盘文件没了——跳过，不要让整次运行失败
-    images.push({ base64: bytes.toString("base64"), mimeType: file.mimeType as string });
+    // MIME 由我们自己写下的扩展名推导，不用浏览器上报的 file.type
+    const mimeType = visionMimeFor(file.imagePath) ?? file.mimeType;
+    if (!mimeType) continue;
+    images.push({ base64: bytes.toString("base64"), mimeType });
   }
   return images;
 }
@@ -36,7 +40,9 @@ export function loadArchDrawings(projectId: string): LLMImage[] {
  * 而这一步没必要为此把几 MB 的图片读进内存。
  */
 export function hasArchDrawings(projectId: string): boolean {
+  // 与 loadArchDrawings 用同一条判定：只有 .dwg 的项目不该被切到视觉模型，
+  // 否则换来的是一次「声称带图、实际一张都没带」的昂贵空调用。
   return db
     .getProjectFiles(projectId)
-    .some((f) => f.docTypeLabel === ARCH_DRAWING_LABEL && !!f.imagePath && !!f.mimeType);
+    .some((f) => f.docTypeLabel === ARCH_DRAWING_LABEL && isVisionReadable(f.imagePath));
 }

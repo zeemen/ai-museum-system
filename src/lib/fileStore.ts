@@ -6,6 +6,7 @@
 // db.json 里仅保留相对路径。
 import fs from "fs";
 import path from "path";
+import { storableExtensionOf } from "./drawingFormats";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
@@ -47,14 +48,32 @@ export function relativeStoredPath(projectId: string, fileId: string, mimeType: 
   return path.posix.join("uploads", projectId, `${fileId}.${ext}`);
 }
 
-/** 落盘，返回相对路径。mimeType 不在白名单时抛错。 */
-export function saveImage(projectId: string, fileId: string, mimeType: string, bytes: Buffer): string {
-  const ext = IMAGE_MIME_EXT[mimeType.toLowerCase()];
-  if (!ext) throw new Error(`不支持的图片类型：${mimeType}`);
+function writeStored(projectId: string, fileId: string, ext: string, bytes: Buffer): string {
   const full = resolveStoredPath(projectId, fileId, ext);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, bytes);
-  return relativeStoredPath(projectId, fileId, mimeType);
+  return path.posix.join("uploads", projectId, `${fileId}.${ext}`);
+}
+
+/** 按 MIME 落盘图片，返回相对路径。mimeType 不在白名单时抛错。 */
+export function saveImage(projectId: string, fileId: string, mimeType: string, bytes: Buffer): string {
+  const ext = IMAGE_MIME_EXT[mimeType.toLowerCase()];
+  if (!ext) throw new Error(`不支持的图片类型：${mimeType}`);
+  return writeStored(projectId, fileId, ext, bytes);
+}
+
+/**
+ * 按文件名扩展名落盘图纸原件，返回相对路径。
+ *
+ * 与 saveImage 的区别在于「凭什么判断」：图纸里有 .dwg/.dxf 这类浏览器
+ * 根本不给 MIME 的格式（file.type 是空字符串），只能认扩展名。
+ * 存这些当前读不了的格式是有意的——将来换上能识读它们的模型时，
+ * 历史图纸才不用让用户重传一遍。
+ */
+export function saveUpload(projectId: string, fileId: string, filename: string, bytes: Buffer): string {
+  const ext = storableExtensionOf(filename);
+  if (!ext) throw new Error(`不支持的图纸格式：${filename}`);
+  return writeStored(projectId, fileId, ext, bytes);
 }
 
 /** 按 db 里存的相对路径读回来；文件不存在返回 undefined，调用方据此跳过。 */

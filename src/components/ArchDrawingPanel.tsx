@@ -5,6 +5,7 @@ import { Upload, Loader2, FileText, ChevronDown, ChevronUp, X } from "lucide-rea
 import { ARCH_DRAWING_LABEL } from "@/lib/docCategories";
 import { UnreadBadge, type UploadedFile } from "@/components/ProjectFilesPanel";
 import { PARSEABLE_HINT } from "@/lib/uploadFormats";
+import { DRAWING_ACCEPT, MAX_DRAWINGS_PER_CALL } from "@/lib/drawingFormats";
 
 interface ArchDrawingPanelProps {
   fileList: UploadedFile[];
@@ -42,7 +43,9 @@ export default function ArchDrawingPanel({ fileList, uploading, onUpload, onDele
               上传建筑平面图、立面图、剖面图等图纸，作为空间设计的基础依据{entries.length > 0 ? `（已上传 ${entries.length} 份）` : ""}
             </p>
             <p className="text-[11px] text-gray-600 mt-0.5">
-              目前只有 {PARSEABLE_HINT} 能被读出正文；.dwg/.dxf/.svg 与图片仅登记文件名
+              <span className="text-emerald-500/80">.png / .jpg / .webp</span> 会交给视觉模型识读图纸内容（最多 {MAX_DRAWINGS_PER_CALL} 张）；
+              <span className="text-amber-500/80">.dwg / .dxf / .svg</span> 原件会完整存档，但当前模型还读不了，
+              需要 AI 看懂请先从 CAD 导出图片；.pdf 只能读出文字层。{PARSEABLE_HINT} 则走正文解析。
             </p>
           </div>
         </button>
@@ -60,7 +63,7 @@ export default function ArchDrawingPanel({ fileList, uploading, onUpload, onDele
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.png,.jpg,.jpeg,.dwg,.dxf,.svg,.webp"
+        accept={DRAWING_ACCEPT}
         className="hidden"
         onChange={handleChange}
       />

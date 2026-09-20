@@ -8,7 +8,8 @@
     "start": "next start --port ${PORT:-3003} --hostname 0.0.0.0",
     "lint": "eslint",
     "skills:sync": "node scripts/sync-skills.mjs",
-    "skills:check": "node scripts/sync-skills.mjs --check"
+    "skills:check": "node scripts/sync-skills.mjs --check",
+    "test": "node --experimental-strip-types --test tests/*.test.mts"
   },
   "engines": {
     "node": ">=20 <=22"

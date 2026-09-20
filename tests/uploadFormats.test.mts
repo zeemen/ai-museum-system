@@ -15,14 +15,14 @@ const {
 } = await import(MODULE);
 
 test("能解析的格式判定为可解析", () => {
-  for (const f of ["a.txt","a.md","a.markdown","a.json","a.csv","a.text","a.docx","a.pdf","a.epub"]) {
+  for (const f of ["a.txt","a.md","a.markdown","a.json","a.csv","a.text","a.docx","a.pdf","a.epub","a.xlsx"]) {
     assert.equal(isParseableFile(f), true, `${f} 应可解析`);
   }
 });
 
 test("解析不了的格式一律判定为不可解析", () => {
   // .doc 服务端明确拒绝；其余没有解析分支
-  for (const f of ["a.doc","a.xlsx","a.pptx","a.png","a.jpg","a.jpeg","a.webp","a.dwg","a.dxf","a.svg"]) {
+  for (const f of ["a.doc","a.pptx","a.png","a.jpg","a.jpeg","a.webp","a.dwg","a.dxf","a.svg"]) {
     assert.equal(isParseableFile(f), false, `${f} 不应被当成可解析`);
   }
 });
@@ -33,6 +33,7 @@ test("纯文本与富文档分开判定（决定走浏览器端读取还是服�
   assert.equal(isPlainTextFile("a.docx"), false, "docx 要走 mammoth，不能当纯文本读");
   assert.equal(isPlainTextFile("a.pdf"), false, "pdf 要走 unpdf");
   assert.equal(isPlainTextFile("a.epub"), false, "epub 是 zip，必须走解包解析");
+  assert.equal(isPlainTextFile("a.xlsx"), false, "xlsx 是 zip，必须走 SheetJS");
 });
 
 test("扩展名大小写不敏感", () => {

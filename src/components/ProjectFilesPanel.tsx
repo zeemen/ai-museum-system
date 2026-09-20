@@ -128,7 +128,7 @@ export default function ProjectFilesPanel({
       <input
         ref={inputRef}
         type="file"
-        accept={`${PARSEABLE_ACCEPT},.doc,.png,.jpg,.jpeg,.xlsx,.pptx`}
+        accept={`${PARSEABLE_ACCEPT},.doc,.png,.jpg,.jpeg,.pptx`}
         className="hidden"
         onChange={handleFileChange}
       />
@@ -141,7 +141,7 @@ export default function ProjectFilesPanel({
       )}
 
       <p className="text-[11px] text-gray-600 leading-relaxed">
-        {PARSEABLE_HINT} 会被读取正文供 AI 使用；其余格式（.doc/.xlsx/.pptx/图片）仅登记文件名。
+        {PARSEABLE_HINT} 会被读取正文供 AI 使用；其余格式（.doc/.pptx/图片）仅登记文件名。
       </p>
 
       <div className="flex flex-col gap-2">

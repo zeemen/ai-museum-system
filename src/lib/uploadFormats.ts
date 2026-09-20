@@ -7,8 +7,8 @@
 /** 纯文本类：直接按 UTF-8 读。 */
 export const PLAIN_TEXT_EXTENSIONS = ["txt", "md", "markdown", "json", "csv", "text"];
 
-/** 富文档：docx 走 mammoth，pdf 走 unpdf，epub 走 epub + 自写的取文本。 */
-export const RICH_DOC_EXTENSIONS = ["docx", "pdf", "epub"];
+/** 富文档：docx 走 mammoth，pdf 走 unpdf，epub/xlsx 走各自的取文本模块。 */
+export const RICH_DOC_EXTENSIONS = ["docx", "pdf", "epub", "xlsx"];
 
 /** 全部可抽取文本的扩展名。 */
 export const PARSEABLE_EXTENSIONS = [...PLAIN_TEXT_EXTENSIONS, ...RICH_DOC_EXTENSIONS];
@@ -17,7 +17,7 @@ export const PARSEABLE_EXTENSIONS = [...PLAIN_TEXT_EXTENSIONS, ...RICH_DOC_EXTEN
 export const PARSEABLE_ACCEPT = PARSEABLE_EXTENSIONS.map((e) => `.${e}`).join(",");
 
 /** 给用户看的可解析类型说明。 */
-export const PARSEABLE_HINT = ".txt / .md / .json / .csv / .docx / .pdf / .epub";
+export const PARSEABLE_HINT = ".txt / .md / .json / .csv / .docx / .pdf / .epub / .xlsx";
 
 function extensionOf(filename: string): string {
   const parts = String(filename).split(".");

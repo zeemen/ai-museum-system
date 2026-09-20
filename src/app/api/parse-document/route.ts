@@ -1,11 +1,12 @@
-// Extract plain text from an uploaded outline document (txt/md/json/csv, docx, pdf, epub).
-// docx → mammoth, pdf → unpdf, epub → epub + lib/epubText. Used by the curation "现有大纲整合优化" upload.
+// Extract plain text from an uploaded outline document (txt/md/json/csv, docx, pdf, epub, xlsx).
+// docx → mammoth, pdf → unpdf, epub → lib/epubText, xlsx → lib/xlsxText. Used by the curation "现有大纲整合优化" upload.
 import { NextRequest, NextResponse } from "next/server";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
 import { errorMessage } from "@/lib/errors";
 import { isPlainTextFile, PARSEABLE_HINT } from "@/lib/uploadFormats";
 import { extractEpubText } from "@/lib/epubText";
+import { extractXlsxText } from "@/lib/xlsxText";
 
 export const runtime = "nodejs";
 
@@ -42,6 +43,15 @@ export async function POST(req: NextRequest) {
         // 不要让它落到兜底的 500「服务器内部错误」——那对用户毫无指向性。
         return NextResponse.json(
           { error: "EPUB 解析失败（文件可能损坏或带 DRM 加密），请改用无加密的 EPUB，或另存为 PDF 后上传" },
+          { status: 422 }
+        );
+      }
+    } else if (/\.xlsx$/i.test(name)) {
+      try {
+        text = extractXlsxText(Buffer.from(await file.arrayBuffer()));
+      } catch {
+        return NextResponse.json(
+          { error: "Excel 解析失败（文件可能损坏或带密码保护），请另存为 .csv 后上传" },
           { status: 422 }
         );
       }

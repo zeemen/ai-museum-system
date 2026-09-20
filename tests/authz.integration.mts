@@ -60,7 +60,24 @@ function seedDb(dir: string) {
       id: FILE_OF_ADMIN, projectId: PROJ_ADMIN, name: "机密图纸.pdf", path: "",
       type: "file", size: 1, status: "success", createdAt: now,
     }],
-    tasks: [], outputs: [], model_configs: [], option_menus: [],
+    tasks: [],
+    // 导出用例需要策划大纲——exporter 没有大纲会直接拒绝（这是既有的前置校验）
+    outputs: [{
+      id: `out_${PROJ_ADMIN}_curation`, projectId: PROJ_ADMIN, stage: "curation",
+      type: "outline", isLocked: false, updatedAt: now,
+      content: {
+        name: "管理员的项目", theme: "测试主题", positioning: "测试定位",
+        curationOutline: "策展大纲", styleDesc: "现代简约",
+        areas: [{
+          id: "a1", title: "第一部分", style: "现代", content: "部分内容",
+          units: [{
+            id: "u1", title: "单元一", style: "现代", content: "单元内容",
+            subPartitions: [{ id: "s1", title: "组一", style: "现代", content: "组内容" }],
+          }],
+        }],
+      },
+    }],
+    model_configs: [], option_menus: [],
     review_feedbacks: [], export_artifacts: [], output_versions: [], api_keys: {},
     users: [
       { id: ADMIN_ID, username: "admin", passwordHash: "x", role: "admin", displayName: "管理员", createdAt: now },
@@ -201,6 +218,35 @@ test("新建项目会记下创建者，且只对本人与管理员可见", async
 
   const asAdmin = JSON.parse((await call("GET", "/api/projects", adminCookie)).text) as Array<{ id: string }>;
   assert.ok(asAdmin.some((p) => p.id === proj.id), "管理员应能看到");
+});
+
+test("Excel 导出仍能生成可被解析的工作簿（守住 SheetJS 升级）", async () => {
+  // xlsx 从 0.18.5 升到 0.20.3 是为了修两个 CVE，但导出路径用的就是这个库。
+  // 这里不只看状态码，还要把导出的字节重新读回来，确认真的是有效工作簿。
+  const res = await fetch(base + `/api/projects/${PROJ_ADMIN}/export?format=excel`, {
+    headers: { Cookie: `museum_session=${adminCookie}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("content-type") ?? "", /spreadsheetml\.sheet/);
+
+  const bytes = Buffer.from(await res.arrayBuffer());
+  assert.ok(bytes.length > 0, "导出不应为空");
+  assert.equal(bytes.subarray(0, 4).toString("binary"), "PK\x03\x04", "xlsx 必须是 ZIP");
+
+  const XLSX = await import("xlsx");
+  const wb = XLSX.read(bytes, { type: "buffer" });
+  assert.ok(wb.SheetNames.length > 0, "工作簿至少要有一个表");
+});
+
+test("Word 导出仍能生成文件", async () => {
+  const res = await fetch(base + `/api/projects/${PROJ_ADMIN}/export`, {
+    headers: { Cookie: `museum_session=${adminCookie}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  assert.equal(res.status, 200);
+  const bytes = Buffer.from(await res.arrayBuffer());
+  assert.equal(bytes.subarray(0, 4).toString("binary"), "PK\x03\x04", "docx 也是 ZIP");
 });
 
 test("不能借自己的项目路径删掉别人项目下的文件", async () => {

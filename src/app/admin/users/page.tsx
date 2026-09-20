@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, Plus, Trash2, Pencil, Users, ShieldCheck, User, Loader2, X, Check } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Pencil, Users, ShieldCheck, User, Loader2, X, Check, History } from "lucide-react";
 
 interface UserRecord {
   id: string;
@@ -12,6 +12,24 @@ interface UserRecord {
   preferredProvider?: string;
   preferredModel?: string;
   createdAt: string;
+  lastLoginAt?: string;
+  lastLoginIp?: string;
+}
+
+interface LoginLogRecord {
+  id: string;
+  userId: string;
+  username: string;
+  ip: string;
+  forwardedFor?: string;
+  userAgent?: string;
+  at: string;
+}
+
+function formatTime(iso?: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleString("zh-CN", { hour12: false });
 }
 
 interface CreateForm {
@@ -30,6 +48,25 @@ export default function UserManagementPage() {
   const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // 展开中的登录记录：userId -> 该用户的最近登录。null 表示正在加载。
+  const [loginLogs, setLoginLogs] = useState<Record<string, LoginLogRecord[] | null>>({});
+
+  async function toggleLoginLogs(userId: string) {
+    if (userId in loginLogs) {
+      // 已展开 → 收起。整份替换而非删 key，保持不可变更新。
+      setLoginLogs(Object.fromEntries(Object.entries(loginLogs).filter(([k]) => k !== userId)));
+      return;
+    }
+    setLoginLogs({ ...loginLogs, [userId]: null });
+    try {
+      const res = await fetch(`/api/admin/login-logs?userId=${encodeURIComponent(userId)}&limit=20`);
+      const data = await res.json();
+      setLoginLogs((prev) => ({ ...prev, [userId]: Array.isArray(data) ? data : [] }));
+    } catch {
+      setLoginLogs((prev) => ({ ...prev, [userId]: [] }));
+    }
+  }
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<{ displayName: string; role: "admin" | "user"; password: string }>({
     displayName: "",
@@ -212,7 +249,8 @@ export default function UserManagementPage() {
           ) : (
             <div className="divide-y divide-white/5">
               {users.map((user) => (
-                <div key={user.id} className="px-5 py-4 flex items-center gap-4">
+                <div key={user.id}>
+                <div className="px-5 py-4 flex items-center gap-4">
                   <div className="w-8 h-8 rounded-full bg-indigo-600/20 flex items-center justify-center flex-shrink-0">
                     {user.role === "admin" ? (
                       <ShieldCheck className="h-4 w-4 text-indigo-400" />
@@ -249,7 +287,17 @@ export default function UserManagementPage() {
                     <div className="flex-1 flex items-center gap-3">
                       <div>
                         <p className="text-sm font-medium">{user.displayName}</p>
-                        <p className="text-xs text-gray-500">@{user.username}</p>
+                        <p className="text-xs text-gray-500">
+                          @{user.username}
+                          {user.lastLoginIp && (
+                            <span className="ml-2 text-gray-600">
+                              最近登录 {formatTime(user.lastLoginAt)} · {user.lastLoginIp}
+                            </span>
+                          )}
+                          {!user.lastLoginIp && (
+                            <span className="ml-2 text-gray-600">尚无登录记录</span>
+                          )}
+                        </p>
                       </div>
                       <span className={`text-xs px-2 py-0.5 rounded-full border ${
                         user.role === "admin"
@@ -285,6 +333,15 @@ export default function UserManagementPage() {
                     ) : (
                       <>
                         <button
+                          onClick={() => toggleLoginLogs(user.id)}
+                          title="登录记录"
+                          className={`p-1.5 rounded hover:bg-white/5 ${
+                            user.id in loginLogs ? "text-indigo-400" : "text-gray-400 hover:text-white"
+                          }`}
+                        >
+                          <History className="h-3.5 w-3.5" />
+                        </button>
+                        <button
                           onClick={() => startEdit(user)}
                           className="p-1.5 rounded text-gray-400 hover:text-white hover:bg-white/5"
                         >
@@ -299,6 +356,40 @@ export default function UserManagementPage() {
                       </>
                     )}
                   </div>
+                </div>
+
+                {user.id in loginLogs && (
+                  <div className="px-5 pb-4 -mt-1">
+                    <div className="bg-black/30 border border-white/5 rounded-lg px-4 py-3">
+                      {loginLogs[user.id] === null ? (
+                        <Loader2 className="h-4 w-4 animate-spin text-gray-500" />
+                      ) : loginLogs[user.id]!.length === 0 ? (
+                        <p className="text-xs text-gray-500">暂无登录记录</p>
+                      ) : (
+                        <ul className="space-y-1.5">
+                          {loginLogs[user.id]!.map((log) => (
+                            <li key={log.id} className="text-xs text-gray-400 flex flex-wrap gap-x-3">
+                              <span className="text-gray-500 tabular-nums">{formatTime(log.at)}</span>
+                              <span className="text-gray-200 font-mono">{log.ip}</span>
+                              {log.forwardedFor && (
+                                // 有代理跳数时把原始链路摆出来：ip 字段取的是最左段，
+                                // 而最左段是客户端可以自己写的，只有对照链路才能判断真伪。
+                                <span className="text-amber-500/70 font-mono" title="原始 X-Forwarded-For 链路">
+                                  链路 {log.forwardedFor}
+                                </span>
+                              )}
+                              {log.userAgent && (
+                                <span className="text-gray-600 truncate max-w-md" title={log.userAgent}>
+                                  {log.userAgent}
+                                </span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </div>
+                )}
                 </div>
               ))}
             </div>

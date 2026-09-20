@@ -11,15 +11,20 @@ export async function GET() {
       return NextResponse.json({ error: "权限不足" }, { status: 403 });
     }
 
-    const users = db.getUsers().map((u) => ({
-      id: u.id,
-      username: u.username,
-      role: u.role,
-      displayName: u.displayName,
-      preferredProvider: u.preferredProvider,
-      preferredModel: u.preferredModel,
-      createdAt: u.createdAt,
-    }));
+    const users = db.getUsers().map((u) => {
+      const lastLogin = db.getLastLogin(u.id);
+      return {
+        id: u.id,
+        username: u.username,
+        role: u.role,
+        displayName: u.displayName,
+        preferredProvider: u.preferredProvider,
+        preferredModel: u.preferredModel,
+        createdAt: u.createdAt,
+        lastLoginAt: lastLogin?.at,
+        lastLoginIp: lastLogin?.ip,
+      };
+    });
 
     return NextResponse.json(users);
   } catch (err: unknown) {

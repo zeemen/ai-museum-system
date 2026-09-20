@@ -10,7 +10,7 @@
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:check": "node scripts/sync-skills.mjs --check",
     "test": "node --experimental-strip-types --import ./tests/register-hooks.mjs --test tests/*.test.mts",
-    "test:integration": "node --experimental-strip-types --import ./tests/register-hooks.mjs --test tests/authz.integration.mts"
+    "test:integration": "node --experimental-strip-types --import ./tests/register-hooks.mjs --test tests/*.integration.mts"
   },
   "engines": {
     "node": ">=20 <=22"

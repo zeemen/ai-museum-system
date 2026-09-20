@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { errorMessage } from "@/lib/errors";
+import { resolveClientIp } from "@/lib/clientIp";
 
 const SEED_ADMIN_USERNAME = "admin";
 const SEED_ADMIN_PASSWORD = "admin123";
@@ -48,6 +49,24 @@ export async function POST(req: NextRequest) {
     session.role = user.role;
     session.displayName = user.displayName;
     await session.save();
+
+    // 登录审计。落库失败不能把已经成功的登录变成 500——会话已经建立了，
+    // 这里再抛错只会让用户看到「登录失败」却其实已经登录。
+    try {
+      const { ip, forwardedFor, userAgent } = resolveClientIp(req.headers);
+      db.recordLogin({
+        id: `login_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        userId: user.id,
+        username: user.username,
+        ip,
+        forwardedFor,
+        userAgent,
+        at: new Date().toISOString(),
+      });
+      console.log(`[login] ${user.username} from ${ip}${forwardedFor ? ` (via ${forwardedFor})` : ""}`);
+    } catch (err) {
+      console.error("[login] 登录日志写入失败:", errorMessage(err));
+    }
 
     return NextResponse.json({
       userId: user.id,

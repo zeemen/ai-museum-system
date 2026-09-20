@@ -15,6 +15,25 @@ export interface User {
   createdAt: string;
 }
 
+/**
+ * 一次成功登录的审计记录。
+ *
+ * 只记成功的登录：失败登录虽然对撞库检测更有价值，但这个项目的库是单个 JSON 文件，
+ * 每写一条就要整体重写一遍。记失败等于把「写 22MB 文件」这个动作暴露给匿名请求，
+ * 是一条白送的 DoS 路径。要做失败审计得先把日志挪出主库。
+ */
+export interface LoginLog {
+  id: string;
+  userId: string;
+  username: string;
+  /** 归一化后的客户端 IP。注意：来自 x-forwarded-for 最左段，客户端可伪造。 */
+  ip: string;
+  /** 原始转发链，仅在有代理跳数时留存——用于辨别 ip 字段是否被伪造。 */
+  forwardedFor?: string;
+  userAgent?: string;
+  at: string;
+}
+
 export interface ApiKeyStore {
   openai?: string;
   gemini?: string;
@@ -197,6 +216,7 @@ export interface DatabaseSchema {
   output_versions: OutputVersion[];
   api_keys: ApiKeyStore;
   users: User[];
+  login_logs: LoginLog[];
 }
 
 // Initial default menus and configs to populate db
@@ -333,6 +353,7 @@ const INITIAL_DB: DatabaseSchema = {
   output_versions: [],
   api_keys: {},
   users: [],
+  login_logs: [],
 };
 
 /**
@@ -401,6 +422,9 @@ export function initDb() {
 }
 
 /** 每个 (项目, 阶段) 组保留的版本数上限。 */
+/** 登录日志保留条数上限（全局，超出后淘汰最旧的）。 */
+const LOGIN_LOG_LIMIT = 500;
+
 const OUTPUT_VERSION_LIMIT = 30;
 
 /**
@@ -799,6 +823,38 @@ export const db = {
     }
     writeDb(currentDb);
     return user;
+  },
+
+  // Login audit
+  /**
+   * 追加一条登录记录并按上限裁剪。
+   *
+   * 上限是必须的：库是单个 JSON 文件，登录日志无界增长会直接拖慢每一次读写——
+   * output_versions 已经踩过一次这个坑（项目详情 990ms）。
+   */
+  recordLogin(entry: LoginLog): LoginLog {
+    const currentDb = readDb();
+    if (!currentDb.login_logs) currentDb.login_logs = [];
+    currentDb.login_logs.push(entry);
+    const excess = currentDb.login_logs.length - LOGIN_LOG_LIMIT;
+    if (excess > 0) currentDb.login_logs.splice(0, excess);
+    writeDb(currentDb);
+    return entry;
+  },
+
+  /** 登录日志，最新的在前。 */
+  getLoginLogs(limit = LOGIN_LOG_LIMIT): LoginLog[] {
+    const all = clone(readDbCached().login_logs ?? []) as LoginLog[];
+    return all.reverse().slice(0, limit);
+  },
+
+  /** 某个用户的最近一次登录；未登录过时为 undefined。 */
+  getLastLogin(userId: string): LoginLog | undefined {
+    const all = readDbCached().login_logs ?? [];
+    for (let i = all.length - 1; i >= 0; i--) {
+      if (all[i].userId === userId) return clone(all[i]) as LoginLog;
+    }
+    return undefined;
   },
 
   deleteUser(id: string): boolean {

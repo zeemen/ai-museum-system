@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getIronSession } from "iron-session";
 import type { SessionData } from "@/lib/session";
-import { SESSION_OPTIONS } from "@/lib/sessionConfig";
+import { getSessionOptions } from "@/lib/sessionConfig";
 
 const PUBLIC_PATHS = ["/login", "/api/auth/login"];
 const ADMIN_API_PATHS = ["/api/admin/"];
@@ -34,7 +34,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const res = NextResponse.next();
-  const session = await getIronSession<SessionData>(req, res, SESSION_OPTIONS);
+  const session = await getIronSession<SessionData>(req, res, getSessionOptions());
   const isLoggedIn = Boolean(session.userId);
 
   if (!isLoggedIn) {

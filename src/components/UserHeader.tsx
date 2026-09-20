@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, User, ChevronDown, Settings, Cpu } from "lucide-react";
+import { DEEPSEEK_MODELS } from "@/lib/modelLimits";
 
 const MODEL_OPTIONS: Record<string, { label: string; models: string[] }> = {
   gemini: {
@@ -16,7 +17,7 @@ const MODEL_OPTIONS: Record<string, { label: string; models: string[] }> = {
   deepseek: {
     label: "DeepSeek",
     // 旧的 deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服。
-    models: ["deepseek-v4-flash", "deepseek-v4-pro"],
+    models: [...DEEPSEEK_MODELS],
   },
   kimi: {
     label: "Kimi",

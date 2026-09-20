@@ -1,4 +1,5 @@
 import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
+import { resolveMaxTokensCap } from "./modelLimits";
 import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
 import { generateCurationInChunks, AREAS_PER_CHUNK } from "./curationChunked";
@@ -42,16 +43,6 @@ const DEFAULT_API_BASES: Record<string, string> = {
   qwen: "https://dashscope.aliyuncs.com/compatible-mode/v1",
 };
 
-// max_tokens（输出）上限本质按「模型」而非「供应商」：同一供应商不同模型差异极大
-// （供应商默认才 8192，而 deepseek-v4-pro 达 384000）。先查模型表，再退供应商默认。
-const MODEL_MAX_TOKENS: Record<string, number> = {
-  // V4 pro 与 flash 在 DeepSeek 定价文档中共用同一行「MAXIMUM: 384K」。
-  // flash 此前漏登记，落到 deepseek 供应商默认的 8192——比真实上限低 47 倍。
-  // 注意 384K 与 1M 上下文共用同一个信封，不能相加。
-  "deepseek-v4-pro": 384000,
-  "deepseek-v4-flash": 384000,
-};
-
 /**
  * 已停服的模型 ID → 该改选什么。
  *
@@ -61,23 +52,9 @@ const MODEL_MAX_TOKENS: Record<string, number> = {
  * 就明说该换成什么。这里刻意不做静默改写——换模型会改变输出，得由用户自己定。
  */
 const RETIRED_MODELS: Record<string, string> = {
-  "deepseek-chat": "deepseek-v4-flash",
-  "deepseek-reasoner": "deepseek-v4-flash 或 deepseek-v4-pro",
+  "deepseek-chat": "deepseek-flash",
+  "deepseek-reasoner": "deepseek-flash 或 deepseek-v4-pro",
 };
-
-const PROVIDER_MAX_TOKENS: Record<string, number> = {
-  gemini: 8192,
-  openai: 16384,
-  deepseek: 8192,
-  kimi: 8192,
-  qwen: 8192,
-};
-const DEFAULT_MAX_TOKENS = 8192;
-
-/** 解析某「供应商+模型」允许的输出 max_tokens 上限（模型表优先，供应商兜底）。 */
-function maxTokensCap(provider: string, model: string): number {
-  return MODEL_MAX_TOKENS[model.trim().toLowerCase()] ?? PROVIDER_MAX_TOKENS[provider] ?? DEFAULT_MAX_TOKENS;
-}
 
 function buildCurationPrompt(params: CurationParams, project?: Project, files?: import("./db").FileAsset[]): string {
   const { hallTypes, hallSubtypes, hallThemes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
@@ -507,10 +484,20 @@ export async function runAgentStage(
     const desiredMaxTokens = hasOverride
       ? Math.max(config?.maxTokens ?? 0, 128000)
       : (config?.maxTokens ?? 8000);
-    const effectiveMaxTokens = Math.min(
-      desiredMaxTokens,
-      maxTokensCap(effectiveProvider, effectiveModel)
-    );
+    const cap = resolveMaxTokensCap(effectiveProvider, effectiveModel);
+    const effectiveMaxTokens = Math.min(desiredMaxTokens, cap.limit);
+
+    // 未登记的模型会静默落回供应商默认值，而那通常远低于真实上限。
+    // 不说出来的话，用户只会在十几分钟后收到一句「请调高 maxTokens」——
+    // 可他调不动：这里已经把它钳死了。把真正生效的数字和它的来历摆出来。
+    if (cap.source !== "model" && desiredMaxTokens > cap.limit) {
+      log(
+        `⚠️ 模型「${effectiveModel}」未登记输出上限，本次按${cap.source === "provider" ? `供应商 ${effectiveProvider} 的` : "全局"}默认值 ` +
+        `max_tokens=${cap.limit.toLocaleString()} 发出（期望 ${desiredMaxTokens.toLocaleString()}）。` +
+        `若输出被截断，原因就在这里，而不是你的 maxTokens 配置——请先核对模型名拼写；` +
+        `名字无误则需在 src/lib/modelLimits.ts 的 MODEL_MAX_TOKENS 中登记它的真实上限。`
+      );
+    }
     const effectiveKeys = hasOverride
       ? ({
           ...keys,

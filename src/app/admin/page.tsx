@@ -5,12 +5,13 @@ import Link from "next/link";
 import { ArrowLeft, Save, Key, Sliders, ListPlus, BookOpen, Trash2, Plus, Settings2, Loader2, Eye, EyeOff, Users, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ModelConfig, OptionMenu } from "@/lib/db";
+import { DEEPSEEK_MODELS } from "@/lib/modelLimits";
 
 const MODEL_PRESETS: Record<string, string[]> = {
   gemini: ["gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"],
   openai: ["gpt-4o", "gpt-4o-mini", "o1-mini"],
   // 旧的 deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服。
-  deepseek: ["deepseek-v4-flash", "deepseek-v4-pro"],
+  deepseek: [...DEEPSEEK_MODELS],
   kimi: ["moonshot-v1-8k", "moonshot-v1-32k"],
   qwen: ["qwen-max", "qwen-plus", "qwen-turbo"],
 };

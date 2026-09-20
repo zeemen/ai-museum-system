@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { Settings2, ChevronDown, ChevronUp, Save, Trash2, Type, Image as ImageIcon } from "lucide-react";
+import { DEEPSEEK_MODELS } from "@/lib/modelLimits";
 
 /** One model config (a single provider/model/key/base). */
 export interface RunModelConfig {
@@ -35,7 +36,7 @@ const MODEL_PRESETS: Record<string, string[]> = {
   openai: ["gpt-4o", "gpt-4o-mini", "o1-mini", "o3-mini"],
   // deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服（分别是 v4-flash 的
   // 非思考／思考模式）。agentRunner 会在调用前拦下这两个名字并提示改选。
-  deepseek: ["deepseek-v4-flash", "deepseek-v4-pro"],
+  deepseek: [...DEEPSEEK_MODELS],
   kimi: ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"],
   qwen: ["qwen-max", "qwen-plus", "qwen-turbo"],
 };
@@ -51,7 +52,7 @@ const PROVIDER_LABELS: Record<string, string> = {
 const DEFAULT_MODEL: Record<string, string> = {
   gemini: "gemini-2.0-flash",
   openai: "gpt-4o",
-  deepseek: "deepseek-v4-flash",
+  deepseek: DEEPSEEK_MODELS[0],
   kimi: "moonshot-v1-32k",
   qwen: "qwen-max",
 };

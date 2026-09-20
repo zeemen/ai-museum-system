@@ -187,72 +187,19 @@ test("有图片资料时同样会切到视觉模型", () => {
   assert.equal(textOnly?.modelName, "gpt-text");
 });
 
-// ── CAD / SVG：存得下，但不送模型 ────────────────────────────────────────
-//
-// 用户的诉求是「先保留 CAD 和 SVG，以便将来切换到能理解它们的大模型」。
-// 这个诉求有两个必要条件，缺一不可：
-//   1. 原件真的落在卷上——否则将来换了模型，手里是空的；
-//   2. 现在不送给读不了它们的模型——否则每次运行都换来一次 API 报错。
-// 下面四条把这两件事都钉住。
-
-test("CAD 原件真的写到了卷上（将来换模型时才有东西可用）", () => {
-  const dwg = Buffer.from("AC1032-fake-dwg-bytes");
-  const rel = fileStore.saveUpload("p1", "f_dwg", "一层平面图.dwg", dwg);
-
-  assert.equal(rel, "uploads/p1/f_dwg.dwg");
-  assert.ok(fs.existsSync(path.join(TMP, "data", rel)), "文件必须真的存在于卷上");
-  assert.deepEqual(fileStore.readImage(rel), dwg, "读回来的字节必须与写进去的一致");
+test("SVG 不落盘：视觉模型读不了它，存下来只会被送出去换一次 API 报错", () => {
+  // 钉住这个决定。SVG 有正经的 image/* MIME，很容易被顺手加回图片白名单，
+  // 但各家官方支持列表里都没有它（Gemini 文档写明是 PNG/JPEG/WEBP/HEIC/HEIF）。
+  assert.equal(fileStore.isStorableImage("image/svg+xml"), false);
+  assert.throws(
+    () => fileStore.saveImage("p1", "f_svg", "image/svg+xml", Buffer.from("<svg/>")),
+    /不支持的图片类型/
+  );
 });
 
-test("只有 CAD 的项目：图纸不进视觉模型，也不会把调用切到视觉模型", () => {
-  fileStore.saveUpload("p1", "f_dwg", "平面.dwg", Buffer.from("dwg"));
-  fileStore.saveUpload("p1", "f_dxf", "立面.dxf", Buffer.from("dxf"));
-  seed([
-    { id: "f_dwg", projectId: "p1", docTypeLabel: ARCH, name: "平面.dwg", imagePath: "uploads/p1/f_dwg.dwg", archiveOnly: true, status: "success" },
-    { id: "f_dxf", projectId: "p1", docTypeLabel: ARCH, name: "立面.dxf", imagePath: "uploads/p1/f_dxf.dxf", archiveOnly: true, status: "success" },
-  ]);
-
-  assert.deepEqual(loadArchDrawings("p1"), [], "CAD 送过去只会换来 API 报错");
-  assert.equal(hasArchDrawings("p1"), false,
-    "不能因为「有图纸记录」就切到视觉模型——那是一次声称带图却一张都没带的昂贵空调用");
-});
-
-test("SVG 同样只存不送（各家视觉接口的支持列表里都没有它）", () => {
-  fileStore.saveUpload("p1", "f_svg", "轴测.svg", Buffer.from("<svg/>"));
-  seed([
-    { id: "f_svg", projectId: "p1", docTypeLabel: ARCH, name: "轴测.svg", imagePath: "uploads/p1/f_svg.svg", mimeType: "image/svg+xml", status: "success" },
-  ]);
-  assert.deepEqual(loadArchDrawings("p1"), []);
-  assert.equal(hasArchDrawings("p1"), false);
-});
-
-test("CAD 与位图混在一起时，只挑出位图，CAD 不干扰", () => {
-  fileStore.saveUpload("p1", "f_dwg", "平面.dwg", Buffer.from("dwg"));
-  fileStore.saveUpload("p1", "f_png", "效果图.png", PNG);
-  seed([
-    { id: "f_dwg", projectId: "p1", docTypeLabel: ARCH, name: "平面.dwg", imagePath: "uploads/p1/f_dwg.dwg", archiveOnly: true, status: "success" },
-    { id: "f_png", projectId: "p1", docTypeLabel: ARCH, name: "效果图.png", imagePath: "uploads/p1/f_png.png", mimeType: "image/png", status: "success" },
-  ]);
-
-  const imgs = loadArchDrawings("p1");
-  assert.equal(imgs.length, 1, "只有那张 png 该被带上");
-  assert.equal(imgs[0].mimeType, "image/png");
-  assert.equal(imgs[0].base64, PNG.toString("base64"));
-  assert.equal(hasArchDrawings("p1"), true);
-});
-
-test("MIME 按落盘扩展名推导，浏览器上报错了也不受影响", () => {
-  fileStore.saveUpload("p1", "f_jpg", "现场.jpg", PNG);
-  seed([
-    // 浏览器把 .jpg 报成了空字符串：真实发生过的情况
-    { id: "f_jpg", projectId: "p1", docTypeLabel: ARCH, name: "现场.jpg", imagePath: "uploads/p1/f_jpg.jpg", mimeType: "", status: "success" },
-  ]);
-  const imgs = loadArchDrawings("p1");
-  assert.equal(imgs.length, 1, "不能因为浏览器没给 MIME 就把这张图丢了");
-  assert.equal(imgs[0].mimeType, "image/jpeg");
-});
-
-test("不在白名单里的格式一律拒绝落盘（别把 zip 当图纸原件存进卷）", () => {
-  assert.throws(() => fileStore.saveUpload("p1", "f_zip", "打包.zip", Buffer.from("PK")), /不支持的图纸格式/);
-  assert.throws(() => fileStore.saveUpload("p1", "f_none", "无扩展名", Buffer.from("x")), /不支持的图纸格式/);
+test("位图格式仍然正常落盘（别把上面那条做过头）", () => {
+  for (const [mime, ext] of [["image/png","png"],["image/jpeg","jpg"],["image/webp","webp"]]) {
+    const rel = fileStore.saveImage("p1", `f_${ext}`, mime, PNG);
+    assert.equal(rel, `uploads/p1/f_${ext}.${ext}`);
+  }
 });

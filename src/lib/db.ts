@@ -122,11 +122,6 @@ export interface FileAsset {
   imagePath?: string;
   /** 图片 MIME，调用视觉模型时要带上。 */
   mimeType?: string;
-  /**
-   * 原件已存盘、但当前没有模型能识读（.dwg/.dxf/.svg）。
-   * 留着是为了将来切换到能理解这些格式的模型时直接可用。
-   */
-  archiveOnly?: boolean;
   tags?: string[];
   status: 'pending' | 'success' | 'error';
   createdAt: string;

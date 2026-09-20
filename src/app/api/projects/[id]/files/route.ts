@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { authorizeProject } from "@/lib/authz";
-import { deleteImage, isStorableImage, saveImage, saveUpload } from "@/lib/fileStore";
-import { isStorableUpload, isArchiveOnly } from "@/lib/drawingFormats";
+import { deleteImage, isStorableImage, saveImage } from "@/lib/fileStore";
 
 interface FileUploadBody {
   name?: string;
@@ -38,25 +37,13 @@ export async function POST(
     // 图片落盘，db 里只记相对路径。解析失败不阻断上传——文件记录本身仍然有意义
     // （资料清单要登记「业主提供了哪些材料」），只是拿不到图给视觉模型看。
     let imagePath: string | undefined;
-    const uploadName = name ?? "";
-    // 两条落盘路径：
-    //  - 扩展名在图纸白名单里（含 .dwg/.dxf/.svg）→ 按扩展名存。浏览器对 CAD
-    //    不给 MIME，只能认名字。这些格式现有模型读不了，但必须留下原件，
-    //    否则将来换上能识读它们的模型时，历史图纸是空的。
-    //  - 否则退回按 MIME 判断的图片路径，保持既有行为不变。
-    if (imageDataUrl) {
+    if (imageDataUrl && isStorableImage(mimeType)) {
       const comma = imageDataUrl.indexOf(",");
       if (comma > 0) {
-        const bytes = Buffer.from(imageDataUrl.slice(comma + 1), "base64");
         try {
-          if (isStorableUpload(uploadName)) {
-            imagePath = saveUpload(id, fileId, uploadName, bytes);
-          } else if (isStorableImage(mimeType)) {
-            imagePath = saveImage(id, fileId, mimeType!, bytes);
-          }
+          imagePath = saveImage(id, fileId, mimeType!, Buffer.from(imageDataUrl.slice(comma + 1), "base64"));
         } catch (err) {
-          // 落盘失败不阻断上传：资料清单仍需登记「业主提供了哪些材料」。
-          console.error("[files] 原件落盘失败:", errorMessage(err));
+          console.error("[files] 图片落盘失败:", errorMessage(err));
         }
       }
     }
@@ -73,8 +60,6 @@ export async function POST(
       parsedText: parsedText && parsedText.trim() ? parsedText : undefined,
       imagePath,
       mimeType: imagePath ? mimeType : undefined,
-      // 现有模型读不了、纯归档的格式打个标，界面据此如实告知用户。
-      archiveOnly: imagePath && isArchiveOnly(uploadName) ? true : undefined,
       status: "success",
       createdAt: new Date().toISOString(),
     };

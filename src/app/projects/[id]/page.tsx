@@ -52,7 +52,6 @@ import type { CurationData, CurationArea } from "@/lib/curationTypes";
 import type { Project, AgentTask, AgentOutput, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { isParseableFile } from "@/lib/uploadFormats";
-import { isStorableUpload } from "@/lib/drawingFormats";
 import { createStageConfigSaver } from "@/lib/stageConfigClient";
 import { consumeSSE } from "@/lib/sseClient";
 import ExportStagePanel from "@/components/ExportStagePanel";
@@ -735,13 +734,10 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
           if (pr.ok && pdata?.text) parsedText = String(pdata.text);
         } catch { /* 解析失败不阻断上传，仅保留文件元数据 */ }
       }
-      // 图片与图纸原件读成 data URL 一并上传。服务端写到卷上，db.json 只留路径。
-      //
-      // 判断条件不能只看 file.type：浏览器对 .dwg/.dxf 上报的是空字符串，
-      // 只按 MIME 判断会把 CAD 的字节在浏览器里就丢掉——那样将来换上能识读
-      // CAD 的模型时，用户之前传的图纸一份都不剩。所以扩展名也要认。
+      // 图片（含建筑图纸）读成 data URL 一并上传。服务端会把它写到卷上，
+      // db.json 只留路径；调用视觉模型时再读回来。
       let imageDataUrl: string | undefined;
-      if (file.type.startsWith("image/") || isStorableUpload(file.name)) {
+      if (file.type.startsWith("image/")) {
         imageDataUrl = await new Promise<string | undefined>((resolve) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result ?? "") || undefined);

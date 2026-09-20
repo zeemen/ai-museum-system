@@ -157,7 +157,7 @@ export default function ProjectFilesPanel({
       )}
 
       <p className="text-[11px] text-gray-600 leading-relaxed">
-        {PARSEABLE_HINT} 会被读取正文供 AI 使用；图片与建筑图纸请传到下方「建筑图纸上传」，会交给视觉模型识读；其余格式（.doc/.pptx）仅登记文件名。
+        {PARSEABLE_HINT} 会被读取正文供 AI 使用；建筑图纸请传到下方「建筑图纸上传」，图片会交给视觉模型识读；其余格式（.doc/.pptx）仅登记文件名。
       </p>
 
       <div className="flex flex-col gap-2">

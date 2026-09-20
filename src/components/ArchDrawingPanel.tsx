@@ -4,8 +4,6 @@ import React, { useRef, useState } from "react";
 import { Upload, Loader2, FileText, ChevronDown, ChevronUp, X } from "lucide-react";
 import { ARCH_DRAWING_LABEL } from "@/lib/docCategories";
 import { UnreadBadge, type UploadedFile } from "@/components/ProjectFilesPanel";
-import { PARSEABLE_HINT } from "@/lib/uploadFormats";
-import { DRAWING_ACCEPT, MAX_DRAWINGS_PER_CALL } from "@/lib/drawingFormats";
 
 interface ArchDrawingPanelProps {
   fileList: UploadedFile[];
@@ -43,9 +41,8 @@ export default function ArchDrawingPanel({ fileList, uploading, onUpload, onDele
               上传建筑平面图、立面图、剖面图等图纸，作为空间设计的基础依据{entries.length > 0 ? `（已上传 ${entries.length} 份）` : ""}
             </p>
             <p className="text-[11px] text-gray-600 mt-0.5">
-              <span className="text-emerald-500/80">.png / .jpg / .webp</span> 会交给视觉模型识读图纸内容（最多 {MAX_DRAWINGS_PER_CALL} 张）；
-              <span className="text-amber-500/80">.dwg / .dxf / .svg</span> 原件会完整存档，但当前模型还读不了，
-              需要 AI 看懂请先从 CAD 导出图片；.pdf 只能读出文字层。{PARSEABLE_HINT} 则走正文解析。
+              <span className="text-emerald-500/80">.png / .jpg / .webp</span> 会交给视觉模型识读图纸内容；.pdf 只能读出文字层。
+              CAD（.dwg/.dxf）暂不支持，请先从 CAD 导出图片再上传。
             </p>
           </div>
         </button>
@@ -63,7 +60,7 @@ export default function ArchDrawingPanel({ fileList, uploading, onUpload, onDele
       <input
         ref={inputRef}
         type="file"
-        accept={DRAWING_ACCEPT}
+        accept=".png,.jpg,.jpeg,.webp,.pdf"
         className="hidden"
         onChange={handleChange}
       />

@@ -5,6 +5,7 @@ import { getSession } from "@/lib/session";
 import { errorMessage } from "@/lib/errors";
 import { resolveClientIp } from "@/lib/clientIp";
 import { resolveSeedPassword, SEED_ADMIN_USERNAME, MIN_SEED_PASSWORD_LENGTH } from "@/lib/seedAdmin";
+import { isCompromisedPassword } from "@/lib/weakPasswords";
 
 /**
  * 库为空时创建初始管理员。密码绝不写在代码里——仓库是公开的，
@@ -94,7 +95,18 @@ export async function POST(req: NextRequest) {
       console.error("[login] 登录日志写入失败:", errorMessage(err));
     }
 
+    // 登录这一瞬间是唯一能拿到口令明文的时刻——库里只有 bcrypt 哈希，
+    // 事后无从判断。明文用完即弃，不写库、不进日志。
+    const compromised = isCompromisedPassword(password);
+    if (compromised) {
+      console.warn(
+        `[security] 账号「${user.username}」(${user.role}) 使用的是已知泄露口令，` +
+        `登录来源 ${resolveClientIp(req.headers).ip}。请立即在「用户管理」中修改。`
+      );
+    }
+
     return NextResponse.json({
+      passwordCompromised: compromised,
       userId: user.id,
       username: user.username,
       role: user.role,

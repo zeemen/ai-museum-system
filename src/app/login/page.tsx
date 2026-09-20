@@ -2,7 +2,7 @@
 
 import { Suspense, useState, FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, LogIn, Building2 } from "lucide-react";
+import { Loader2, LogIn, Building2, ShieldAlert } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -13,6 +13,7 @@ function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [compromised, setCompromised] = useState(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -33,6 +34,13 @@ function LoginForm() {
         return;
       }
 
+      // 口令已知泄露时，每次登录都拦一下。不做强制改密流程——那要改动
+      // 会话与路由；而「每登必拦」已经足够持续施压，且改掉后自动消失。
+      if (data.passwordCompromised) {
+        setCompromised(true);
+        return;
+      }
+
       router.push(from);
       router.refresh();
     } catch {
@@ -40,6 +48,33 @@ function LoginForm() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (compromised) {
+    return (
+      <div className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
+        <div className="w-full max-w-md bg-red-950/40 border border-red-500/40 rounded-2xl p-6 flex flex-col gap-4">
+          <div className="flex items-center gap-2 text-red-400">
+            <ShieldAlert className="h-5 w-5 flex-shrink-0" />
+            <h2 className="text-base font-bold">该账号正在使用已知泄露的口令</h2>
+          </div>
+          <p className="text-sm text-gray-300 leading-relaxed">
+            这串口令曾出现在本站公开可下载的脚本中，必须视为已泄露。
+            任何人都可能用它登录此账号。
+          </p>
+          <p className="text-sm text-gray-400 leading-relaxed">
+            请进入后立即在「用户管理」中修改密码。修改后本提示会自动消失。
+            另请在用户列表点击历史图标，核对登录记录中是否有你不认识的 IP。
+          </p>
+          <button
+            onClick={() => { router.push(from); router.refresh(); }}
+            className="w-full bg-red-600 hover:bg-red-500 text-white text-sm font-medium rounded-lg py-2.5 transition-colors"
+          >
+            我知道了，现在去修改
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

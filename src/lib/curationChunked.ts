@@ -184,7 +184,13 @@ export function chunkRanges(total: number, size: number = AREAS_PER_CHUNK): Arra
 export async function generateCurationInChunks(
   basePrompt: string,
   structure: CurationStructure,
-  deps: ChunkedDeps
+  deps: ChunkedDeps,
+  /**
+   * 后续批次专用的精简提示词（省略了【客户现有大纲原文】）。
+   *
+   * 不传则退回用 basePrompt——行为与改动前完全一致，便于对照。
+   */
+  chunkBasePrompt?: string
 ): Promise<Record<string, unknown>> {
   const { callJson, log } = deps;
 
@@ -203,11 +209,23 @@ export async function generateCurationInChunks(
   log(`部分清单已确定，共 ${stubs.length} 个部分：${stubs.map((s) => s.title).join("、")}`);
   log(`将分 ${ranges.length} 批生成详情，每批 ${AREAS_PER_CHUNK} 个部分。`);
 
+  // 后续批次改用精简提示词：原始大纲已消化进上面的 skeleton（策展总纲），
+  // 而总纲由 buildChunkPrompt 单独带给每一批。原文再重复 ranges.length 遍，
+  // 省下的是「重复字数 × 批次数」的输入 token。
+  const perChunkBase = chunkBasePrompt ?? basePrompt;
+  if (chunkBasePrompt && chunkBasePrompt.length < basePrompt.length) {
+    const savedPerChunk = basePrompt.length - chunkBasePrompt.length;
+    log(
+      `每批省略已消化的大纲原文 ${savedPerChunk.toLocaleString()} 字符，` +
+      `${ranges.length} 批合计少发约 ${(savedPerChunk * ranges.length).toLocaleString()} 字符。`
+    );
+  }
+
   const batches: unknown[][] = [];
   for (const [from, to] of ranges) {
     const label = `第 ${from + 1}–${to + 1} 部分`;
     log(`分批生成 · ${label}（${to - from + 1} 个）…`);
-    const prompt = buildChunkPrompt(basePrompt, (skeleton ?? {}) as Record<string, string>, stubs, from, to, structure);
+    const prompt = buildChunkPrompt(perChunkBase, (skeleton ?? {}) as Record<string, string>, stubs, from, to, structure);
     const batch = areasOf(await callJson(prompt, label));
     if (batch.length === 0) {
       throw new Error(`分批生成失败：${label} 返回的 areas 为空。请重试。`);

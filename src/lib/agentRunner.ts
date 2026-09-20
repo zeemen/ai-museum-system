@@ -56,7 +56,19 @@ const RETIRED_MODELS: Record<string, string> = {
   "deepseek-reasoner": "deepseek-flash 或 deepseek-v4-pro",
 };
 
-function buildCurationPrompt(params: CurationParams, project?: Project, files?: import("./db").FileAsset[]): string {
+/**
+ * `omitExistingOutline`：省略【客户现有大纲原文】整块。
+ *
+ * 分批生成时给后续批次用。第 1 趟已经把这份大纲消化成「策展总纲」，而总纲
+ * 由 buildChunkPrompt 单独传给每一批——原文再带一遍是纯粹的重复计费：
+ * 实测它占注入正文的 86%，而分批会把同一份提示词重发 ⌈部分数/2⌉ 次。
+ */
+function buildCurationPrompt(
+  params: CurationParams,
+  project?: Project,
+  files?: import("./db").FileAsset[],
+  opts?: { omitExistingOutline?: boolean }
+): string {
   const { hallTypes, hallSubtypes, hallThemes, areaCount, unitCounts, subPartitionCounts, styleDesc, autoStructure, existingOutline, reviseWeight } = params;
 
   // 资料联动：从「项目资料中心」按分类取已解析文本（防止单段过长撑爆提示词）。
@@ -105,7 +117,9 @@ function buildCurationPrompt(params: CurationParams, project?: Project, files?: 
 - 将整合优化后的内容完整匹配进对应的部分/单元/组，并输出与下方完全一致的 JSON 结构。
 
 【客户现有大纲原文】:
-${capText(effectiveOutline)}
+${opts?.omitExistingOutline
+  ? "（原文已在前一步消化为下方「策展总纲」，此处不再重复。请以策展总纲与部分清单为准。）"
+  : capText(effectiveOutline)}
 
 `
     : "";
@@ -473,6 +487,9 @@ export async function runAgentStage(
     // 项目专属资料（动态，按项目不同）：上传文件清单已在 userPrompt 中纳入上下文。
     const projectFiles = db.getProjectFiles(projectId);
 
+    // 分批兜底专用的精简提示词，仅 curation 阶段会被赋值
+    let curationChunkPrompt: string | undefined;
+
     let output: AgentOutput;
 
     const hasOverride = !!modelOverride?.apiKey;
@@ -545,6 +562,11 @@ export async function runAgentStage(
       if (stage === "curation") {
         if (curationParams && curationParams.hallTypes.length > 0) {
           userPrompt = buildCurationPrompt(curationParams, project, projectFiles);
+          // 分批兜底时后续批次用的精简版。整份一次性生成仍用完整提示词——
+          // 那条路径只发一次，没有重复，省无可省。
+          curationChunkPrompt = buildCurationPrompt(curationParams, project, projectFiles, {
+            omitExistingOutline: true,
+          });
         } else {
           userPrompt += "Generate a structured Curation Output in JSON containing: curation_outline (object with location, theme, philosophy, derivation), content_outline (array of zones with units and sub_partitions), display_outline (exhibits and multimedia lists), and part1_prompt (prompt texts). Return ONLY the validated JSON.";
         }
@@ -608,7 +630,8 @@ export async function runAgentStage(
         parsedContent = await generateCurationInChunks(
           userPrompt,
           { unitCounts: curationParams?.unitCounts, subPartitionCounts: curationParams?.subPartitionCounts },
-          { callJson, log }
+          { callJson, log },
+          curationChunkPrompt
         );
       }
 

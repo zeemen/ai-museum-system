@@ -3,7 +3,8 @@
 import React, { useRef, useState } from "react";
 import { Upload, Loader2, FileText, ChevronDown, ChevronUp, X } from "lucide-react";
 import { ARCH_DRAWING_LABEL } from "@/lib/docCategories";
-import type { UploadedFile } from "@/components/ProjectFilesPanel";
+import { UnreadBadge, type UploadedFile } from "@/components/ProjectFilesPanel";
+import { PARSEABLE_HINT } from "@/lib/uploadFormats";
 
 interface ArchDrawingPanelProps {
   fileList: UploadedFile[];
@@ -40,6 +41,9 @@ export default function ArchDrawingPanel({ fileList, uploading, onUpload, onDele
             <p className="text-[12px] text-gray-500 mt-0.5">
               上传建筑平面图、立面图、剖面图等图纸，作为空间设计的基础依据{entries.length > 0 ? `（已上传 ${entries.length} 份）` : ""}
             </p>
+            <p className="text-[11px] text-gray-600 mt-0.5">
+              目前只有 {PARSEABLE_HINT} 能被读出正文；.dwg/.dxf/.svg 与图片仅登记文件名
+            </p>
           </div>
         </button>
         <button
@@ -70,6 +74,7 @@ export default function ArchDrawingPanel({ fileList, uploading, onUpload, onDele
               <div key={f.id} className="flex items-center gap-2 text-sm px-2.5 py-1.5 rounded bg-white/2 border border-white/5 group/entry">
                 <FileText className="h-3.5 w-3.5 text-gray-500 flex-shrink-0" />
                 <span className="text-gray-300 truncate flex-1 min-w-0">{f.name}</span>
+                <UnreadBadge file={f} />
                 <span className="text-gray-500 text-[11px] flex-shrink-0">{f.size} KB</span>
                 <button
                   type="button"

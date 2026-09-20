@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { VENUES, themeOptionsFor } from "@/lib/venueTypes";
+import { isPlainTextFile, isParseableFile, PARSEABLE_ACCEPT, PARSEABLE_HINT } from "@/lib/uploadFormats";
 import { getAreaLabel } from "@/lib/curationLabels";
 
 export interface CurationConfig {
@@ -165,10 +166,9 @@ export default function CurationConfigPanel({
       alert(`文件过大（最大 ${MAX_UPLOAD_MB}MB，当前 ${(file.size / 1024 / 1024).toFixed(1)}MB）。请压缩后重试，或直接粘贴大纲内容。`);
       return;
     }
-    const isText = /\.(txt|md|markdown|json|csv|text)$/i.test(file.name);
-    const isDoc = /\.(docx|pdf)$/i.test(file.name);
-    if (!isText && !isDoc) {
-      alert("支持 .txt / .md / .json / .docx / .pdf。旧版 .doc 请另存为 .docx，或复制内容粘贴到下方文本框。");
+    const isText = isPlainTextFile(file.name);
+    if (!isParseableFile(file.name)) {
+      alert(`支持 ${PARSEABLE_HINT}。旧版 .doc 请另存为 .docx，或复制内容粘贴到下方文本框。`);
       return;
     }
     // 纯文本：浏览器端直接读取，零开销
@@ -363,7 +363,7 @@ export default function CurationConfigPanel({
                   {parsingFile ? "解析中…" : "上传文件"}
                   <input
                     type="file"
-                    accept=".txt,.md,.markdown,.json,.csv,.text,.docx,.pdf"
+                    accept={PARSEABLE_ACCEPT}
                     className="hidden"
                     disabled={parsingFile}
                     onChange={handleOutlineFile}

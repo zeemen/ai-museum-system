@@ -4,11 +4,11 @@ import { NextRequest, NextResponse } from "next/server";
 import mammoth from "mammoth";
 import { extractText, getDocumentProxy } from "unpdf";
 import { errorMessage } from "@/lib/errors";
+import { isPlainTextFile, PARSEABLE_HINT } from "@/lib/uploadFormats";
 
 export const runtime = "nodejs";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10MB — keep in sync with the client hint
-const TEXT_EXT = /\.(txt|md|markdown|json|csv|text)$/i;
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     const name = file.name;
     let text = "";
 
-    if (TEXT_EXT.test(name)) {
+    if (isPlainTextFile(name)) {
       text = await file.text();
     } else if (/\.docx$/i.test(name)) {
       const buffer = Buffer.from(await file.arrayBuffer());
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest) {
       );
     } else {
       return NextResponse.json(
-        { error: "不支持的文件格式，请上传 .txt/.md/.json/.docx/.pdf" },
+        { error: `不支持的文件格式，可解析的类型为 ${PARSEABLE_HINT}` },
         { status: 415 }
       );
     }

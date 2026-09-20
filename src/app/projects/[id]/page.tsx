@@ -51,6 +51,7 @@ import { buildDefaultMultimediaDesignConfig } from "@/lib/multimediaDesignOption
 import type { CurationData, CurationArea } from "@/lib/curationTypes";
 import type { Project, AgentTask, AgentOutput, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { isParseableFile } from "@/lib/uploadFormats";
 import { createStageConfigSaver } from "@/lib/stageConfigClient";
 import { consumeSSE } from "@/lib/sseClient";
 import ExportStagePanel from "@/components/ExportStagePanel";
@@ -203,6 +204,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         url: f.url,
         status: f.status,
         createdAt: f.createdAt,
+        hasText: !!(f.parsedText && f.parsedText.trim()),
       })));
 
       // Load Stage outputs
@@ -722,7 +724,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     try {
       // 可解析的文档（txt/md/json/docx/pdf）先抽取文本，供策展 AI 直接读取内容
       let parsedText: string | undefined;
-      if (/\.(txt|md|markdown|json|csv|text|docx|pdf)$/i.test(file.name)) {
+      if (isParseableFile(file.name)) {
         try {
           const fd = new FormData();
           fd.append("file", file);
@@ -745,7 +747,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       if (res.ok) {
         const f = await res.json();
         setFileList((prev) => [
-          { id: f.id, name: f.name, docTypeLabel: f.docTypeLabel, size: f.size, status: f.status, createdAt: f.createdAt },
+          { id: f.id, name: f.name, docTypeLabel: f.docTypeLabel, size: f.size, status: f.status, createdAt: f.createdAt, hasText: !!parsedText },
           ...prev,
         ]);
       }

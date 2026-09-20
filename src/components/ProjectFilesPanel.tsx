@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { Upload, Loader2, FileText, Link2, ChevronDown, ChevronUp, CheckCircle2, Plus, X } from "lucide-react";
+import { PARSEABLE_ACCEPT, PARSEABLE_HINT } from "@/lib/uploadFormats";
 import { DOC_CATEGORIES, COLOR_CLASSES, ARCH_DRAWING_LABEL } from "@/lib/docCategories";
 
 export interface UploadedFile {
@@ -12,6 +13,27 @@ export interface UploadedFile {
   url?: string;
   status: string;
   createdAt: string;
+  /**
+   * 正文是否真的被读取出来了。false 表示这份材料只登记了文件名——
+   * 格式不可解析，或解析失败（例如扫描版 PDF）。AI 读不到它的内容。
+   */
+  hasText?: boolean;
+}
+
+/**
+ * 正文未被读取时的提示。此前这种文件传上去和可解析文件长得一模一样，
+ * 用户会以为 AI 已经读到了内容——实际只登记了一个文件名。
+ */
+export function UnreadBadge({ file }: { file: UploadedFile }) {
+  if (file.url || file.hasText !== false) return null;
+  return (
+    <span
+      className="text-[10px] px-1 py-0.5 rounded bg-amber-500/10 text-amber-400/90 border border-amber-500/20 flex-shrink-0"
+      title={`仅登记了文件名，正文未被读取，AI 读不到它的内容。可解析的类型为 ${PARSEABLE_HINT}`}
+    >
+      未读取正文
+    </span>
+  );
 }
 
 interface ProjectFilesPanelProps {
@@ -106,7 +128,7 @@ export default function ProjectFilesPanel({
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.xlsx,.pptx"
+        accept={`${PARSEABLE_ACCEPT},.doc,.png,.jpg,.jpeg,.xlsx,.pptx`}
         className="hidden"
         onChange={handleFileChange}
       />
@@ -117,6 +139,10 @@ export default function ProjectFilesPanel({
           <span>文件解析中...</span>
         </div>
       )}
+
+      <p className="text-[11px] text-gray-600 leading-relaxed">
+        {PARSEABLE_HINT} 会被读取正文供 AI 使用；其余格式（.doc/.xlsx/.pptx/图片）仅登记文件名。
+      </p>
 
       <div className="flex flex-col gap-2">
         {DOC_CATEGORIES.map((cat) => {
@@ -233,6 +259,7 @@ export default function ProjectFilesPanel({
                               <>
                                 <FileText className="h-2.5 w-2.5 flex-shrink-0" />
                                 <span className="truncate flex-1 min-w-0">{f.name}</span>
+                                <UnreadBadge file={f} />
                                 <span className="flex-shrink-0">{f.size} KB</span>
                               </>
                             )}
@@ -265,6 +292,7 @@ export default function ProjectFilesPanel({
                 <span className="text-[10px] text-gray-600 flex-shrink-0 truncate max-w-[80px]">{f.docTypeLabel}</span>
               )}
               <span className="text-gray-300 truncate flex-1 min-w-0">{f.name}</span>
+              <UnreadBadge file={f} />
               <span className="text-gray-500 flex-shrink-0">{f.size} KB</span>
               <button
                 type="button"

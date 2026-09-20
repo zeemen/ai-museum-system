@@ -337,7 +337,7 @@ export function initDb() {
   }
 
   if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_DB, null, 2), "utf-8");
+    writeJsonAtomic(DB_FILE, INITIAL_DB);
   } else {
     // Check if some fields are missing (schema upgrade)
     try {
@@ -366,30 +366,82 @@ export function initDb() {
       }
 
       if (updated) {
-        fs.writeFileSync(DB_FILE, JSON.stringify(current, null, 2), "utf-8");
+        writeJsonAtomic(DB_FILE, current);
       }
-    } catch {
-      // Re-create if corrupt
-      fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_DB, null, 2), "utf-8");
+    } catch (err) {
+      // 绝不用空库覆盖。此前这里在解析失败时直接写回 INITIAL_DB：一次被中断的
+      // 写入留下半截 JSON，下次启动就会把全部项目数据清零，且不可恢复。
+      // 现在原样保留文件并抛错——启动失败是可修的，静默清库不是。
+      throw new Error(
+        `data/db.json 解析失败，已保留原文件未做任何改写，请人工检查后再启动。` +
+          `原始错误：${err instanceof Error ? err.message : String(err)}`
+      );
     }
   }
+}
+
+/** 每个 (项目, 阶段) 组保留的版本数上限。 */
+const OUTPUT_VERSION_LIMIT = 30;
+
+/**
+ * 上限生效时刻。早于此刻的版本永不自动淘汰。
+ *
+ * 「版本变更记录与内容回滚」是真实在用的功能，加上限是为了阻止版本表无限膨胀
+ * （它此前占了 db.json 体积的 86%），不是为了回头删用户已有的回滚点。所以淘汰
+ * 只发生在这个时刻之后新产生的版本里：存量历史原样保留，新增部分按组封顶。
+ */
+const OUTPUT_VERSION_CUTOFF = "2026-09-19T00:00:00.000Z";
+
+/**
+ * 把某个 (项目, 阶段) 组中「上限生效后新增的版本」裁到上限以内，保留最新的若干个。
+ * 返回新数组，不修改入参。
+ */
+function pruneOutputVersions(
+  all: OutputVersion[],
+  projectId: string,
+  stage: string
+): OutputVersion[] {
+  const prunable = all
+    .filter(
+      (v) =>
+        v.projectId === projectId &&
+        v.stage === stage &&
+        v.createdAt >= OUTPUT_VERSION_CUTOFF
+    )
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+
+  const excess = prunable.length - OUTPUT_VERSION_LIMIT;
+  if (excess <= 0) return all;
+
+  const doomed = new Set(prunable.slice(0, excess).map((v) => v.id));
+  return all.filter((v) => !doomed.has(v.id));
 }
 
 // Low-level helper to read database
 export function readDb(): DatabaseSchema {
   initDb();
-  try {
-    const content = fs.readFileSync(DB_FILE, "utf-8");
-    return JSON.parse(content);
-  } catch {
-    return INITIAL_DB;
-  }
+  // 不再在失败时兜底返回 INITIAL_DB：调用方普遍是「读出来 → 改一改 → 写回去」，
+  // 一旦读失败却拿到一个空库，紧接着的写入就会把整个库真的清空。让错误抛出去，
+  // 路由的 try/catch 会转成 500——报错是可恢复的，静默丢数据不是。
+  const content = fs.readFileSync(DB_FILE, "utf-8");
+  return JSON.parse(content) as DatabaseSchema;
+}
+
+/**
+ * 先写临时文件再 rename。同一分区上 rename 是原子的：中途崩溃/断电/磁盘写满
+ * 只会留下一个 .tmp，db.json 要么是完整的旧内容、要么是完整的新内容。
+ * 直接覆盖写一个 20MB+ 的文件则可能留下被截断的 JSON。
+ */
+function writeJsonAtomic(file: string, data: unknown) {
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf-8");
+  fs.renameSync(tmp, file);
 }
 
 // Low-level helper to write database
 export function writeDb(db: DatabaseSchema) {
   initDb();
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), "utf-8");
+  writeJsonAtomic(DB_FILE, db);
 }
 
 // Providers whose secrets/connection settings can be supplied via environment.
@@ -522,7 +574,9 @@ export const db = {
       // Simple check to make sure content actually changed
       if (JSON.stringify(previousOutput.content) !== JSON.stringify(output.content)) {
         const versions = currentDb.output_versions.filter(v => v.projectId === output.projectId && v.stage === output.stage);
-        const nextVerNum = versions.length + 1;
+        // 用最大版本号 +1，而不是 length + 1。一旦有版本被淘汰，length 会回退，
+        // 按长度编号就会生成重复的 id 和 version。
+        const nextVerNum = versions.reduce((max, v) => Math.max(max, v.version), 0) + 1;
         currentDb.output_versions.push({
           id: `v_${output.projectId}_${output.stage}_${nextVerNum}`,
           projectId: output.projectId,
@@ -533,6 +587,9 @@ export const db = {
           comment: nextVerNum === 1 ? "Initial model output" : `Revision version ${nextVerNum}`,
           createdAt: new Date().toISOString()
         });
+        currentDb.output_versions = pruneOutputVersions(
+          currentDb.output_versions, output.projectId, output.stage
+        );
       }
       currentDb.outputs[index] = output;
     } else {

@@ -205,6 +205,7 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         status: f.status,
         createdAt: f.createdAt,
         hasText: !!(f.parsedText && f.parsedText.trim()),
+        textChars: (f.parsedText ?? "").length,
         hasImage: !!f.imagePath,
       })));
 
@@ -762,9 +763,13 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
       if (res.ok) {
         const f = await res.json();
         setFileList((prev) => [
-          { id: f.id, name: f.name, docTypeLabel: f.docTypeLabel, size: f.size, status: f.status, createdAt: f.createdAt, hasText: !!parsedText, hasImage: !!f.imagePath },
+          { id: f.id, name: f.name, docTypeLabel: f.docTypeLabel, size: f.size, status: f.status, createdAt: f.createdAt, hasText: !!parsedText, textChars: (parsedText ?? '').length, hasImage: !!f.imagePath },
           ...prev,
         ]);
+      } else {
+        // 配额拒绝（413）等错误此前被整个吞掉：文件没传上去，界面却毫无反应。
+        const err = await res.json().catch(() => ({}));
+        alert(err?.error ?? `上传失败（${res.status}）`);
       }
     } finally {
       setUploading(false);

@@ -3,6 +3,7 @@ import { db, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { authorizeProject } from "@/lib/authz";
 import { deleteImage, isStorableImage, saveImage } from "@/lib/fileStore";
+import { checkUpload } from "@/lib/uploadQuota";
 
 interface FileUploadBody {
   name?: string;
@@ -31,6 +32,16 @@ export async function POST(
 
     const body = (await req.json()) as FileUploadBody;
     const { name, size, docTypeLabel, url, type, parsedText, imageDataUrl, mimeType } = body;
+
+    // 配额在服务端拦。客户端那道 size 判断只是 UI 提示，直接打接口就能绕过，
+    // 而正文会被注入提示词并按批次重复发送——放进来的每个字都会乘上批次数计费。
+    const quota = checkUpload(db.getProjectFiles(id), {
+      size: size ?? 0,
+      textChars: (parsedText ?? "").length,
+    });
+    if (!quota.ok) {
+      return NextResponse.json({ error: quota.reason, usage: quota.usage }, { status: 413 });
+    }
 
     const fileId = `file_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
 
@@ -73,7 +84,8 @@ export async function POST(
       db.saveProject({ ...project, sourceDocTypes: Array.from(current) });
     }
 
-    return NextResponse.json(file);
+    // 带上用量，界面可即时刷新「已用 / 上限」而不必再拉一次列表
+    return NextResponse.json({ ...file, usage: quota.usage });
   } catch (err: unknown) {
     return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
   }

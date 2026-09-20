@@ -3,6 +3,7 @@
 import React, { useRef, useState } from "react";
 import { Upload, Loader2, FileText, Link2, ChevronDown, ChevronUp, CheckCircle2, Plus, X } from "lucide-react";
 import { PARSEABLE_ACCEPT, PARSEABLE_HINT } from "@/lib/uploadFormats";
+import { usageOf, MAX_PROJECT_TEXT_CHARS, MAX_PROJECT_KB } from "@/lib/uploadQuota";
 import { DOC_CATEGORIES, COLOR_CLASSES, ARCH_DRAWING_LABEL } from "@/lib/docCategories";
 
 export interface UploadedFile {
@@ -18,6 +19,8 @@ export interface UploadedFile {
    * 格式不可解析，或解析失败（例如扫描版 PDF）。AI 读不到它的内容。
    */
   hasText?: boolean;
+  /** 正文字数。用于算配额用量——正文本身不下发给浏览器。 */
+  textChars?: number;
   /** 是否已作为图片存到卷上。图片没有正文，但会交给视觉模型看。 */
   hasImage?: boolean;
 }
@@ -156,6 +159,31 @@ export default function ProjectFilesPanel({
         </div>
       )}
 
+      {(() => {
+        const used = usageOf(fileList);
+        const textPct = Math.min(100, Math.round((used.textChars / MAX_PROJECT_TEXT_CHARS) * 100));
+        const tight = textPct >= 80;
+        return (
+          <div className="flex items-center gap-2 text-[11px] mb-1.5">
+            <span className="text-gray-500 flex-shrink-0">资料用量</span>
+            <div className="h-1 flex-1 max-w-[160px] bg-white/10 rounded overflow-hidden">
+              <div
+                className={`h-full ${tight ? "bg-amber-500" : "bg-emerald-500/70"}`}
+                style={{ width: `${textPct}%` }}
+              />
+            </div>
+            <span className={tight ? "text-amber-500" : "text-gray-500"}>
+              正文 {used.textChars.toLocaleString()} / {MAX_PROJECT_TEXT_CHARS.toLocaleString()} 字
+            </span>
+            <span className="text-gray-600">
+              · 容量 {(used.kb / 1024).toFixed(1)} / {(MAX_PROJECT_KB / 1024).toFixed(0)} MB
+            </span>
+            <span className="text-gray-600" title="正文会被注入 AI 提示词，并按生成批次重复发送，因此直接决定调用成本">
+              （正文越多，每次生成的调用成本越高）
+            </span>
+          </div>
+        );
+      })()}
       <p className="text-[11px] text-gray-600 leading-relaxed">
         {PARSEABLE_HINT} 会被读取正文供 AI 使用；建筑图纸请传到下方「建筑图纸上传」，图片会交给视觉模型识读；其余格式（.doc/.pptx）仅登记文件名。
       </p>

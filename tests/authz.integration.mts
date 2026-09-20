@@ -257,3 +257,48 @@ test("不能借自己的项目路径删掉别人项目下的文件", async () =>
   const still = await call("GET", `/api/projects/${PROJ_ADMIN}`, adminCookie);
   assert.match(still.text, /机密图纸/, "他人项目的文件必须还在");
 });
+
+// ── 上传配额：必须在服务端拦 ─────────────────────────────────────────
+//
+// 客户端那句 if (file.size > MAX_UPLOAD_BYTES) 只是 UI 提示，直接打接口就能绕过。
+// 而正文会被注入提示词并按生成批次重复发送，放进来的每个字都会乘上批次数计费——
+// 所以这道闸只有在服务端才算数。
+test("超出单文件上限的请求被服务端拒绝（绕过界面也没用）", async () => {
+  const res = await fetch(`${base}/api/projects/${PROJ_ADMIN}/files`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: `museum_session=${adminCookie}` },
+    body: JSON.stringify({ name: "巨大.docx", size: 20 * 1024, type: "file", docTypeLabel: "单元资料" }),
+  });
+  assert.equal(res.status, 413);
+  const body = await res.json();
+  assert.match(body.error, /单个文件/);
+});
+
+test("超出项目正文上限的请求被拒绝，并回报已用/上限", async () => {
+  const res = await fetch(`${base}/api/projects/${PROJ_ADMIN}/files`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: `museum_session=${adminCookie}` },
+    body: JSON.stringify({
+      name: "超长大纲.txt", size: 300, type: "file", docTypeLabel: "单元资料",
+      parsedText: "字".repeat(250_000),
+    }),
+  });
+  assert.equal(res.status, 413);
+  const body = await res.json();
+  assert.match(body.error, /正文/);
+  assert.ok(body.usage, "必须回报用量，界面才能显示「已用 / 上限」");
+});
+
+test("限额内的上传正常通过，并回报算上本次的用量", async () => {
+  const res = await fetch(`${base}/api/projects/${PROJ_ADMIN}/files`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: `museum_session=${adminCookie}` },
+    body: JSON.stringify({
+      name: "正常资料.txt", size: 5, type: "file", docTypeLabel: "单元资料",
+      parsedText: "内容".repeat(100),
+    }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.usage.textChars >= 200, true, `用量应含本次的 200 字，实际 ${body.usage.textChars}`);
+});

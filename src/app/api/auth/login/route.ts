@@ -4,15 +4,19 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { errorMessage } from "@/lib/errors";
 import { resolveClientIp } from "@/lib/clientIp";
+import { resolveSeedPassword, SEED_ADMIN_USERNAME, MIN_SEED_PASSWORD_LENGTH } from "@/lib/seedAdmin";
 
-const SEED_ADMIN_USERNAME = "admin";
-const SEED_ADMIN_PASSWORD = "admin123";
-
+/**
+ * 库为空时创建初始管理员。密码绝不写在代码里——仓库是公开的，
+ * 站点是公网可达的，字面量等于把管理员账号连同口令一起公布。
+ * 详见 lib/seedAdmin。
+ */
 async function ensureSeedAdmin() {
   const users = db.getUsers();
   if (users.length > 0) return;
 
-  const passwordHash = await bcrypt.hash(SEED_ADMIN_PASSWORD, 10);
+  const seed = resolveSeedPassword();
+  const passwordHash = await bcrypt.hash(seed.password, 10);
   db.saveUser({
     id: "user_admin_seed",
     username: SEED_ADMIN_USERNAME,
@@ -21,6 +25,28 @@ async function ensureSeedAdmin() {
     displayName: "系统管理员",
     createdAt: new Date().toISOString(),
   });
+
+  if (seed.rejectedWeakEnv) {
+    console.warn(
+      `[seed] SEED_ADMIN_PASSWORD 少于 ${MIN_SEED_PASSWORD_LENGTH} 位，已忽略并改用随机密码。`
+    );
+  }
+  if (seed.source === "env") {
+    console.log(`[seed] 已创建初始管理员「${SEED_ADMIN_USERNAME}」，密码取自 SEED_ADMIN_PASSWORD。`);
+    return;
+  }
+
+  // 随机密码只在此刻打印一次：不写进库、不落到任何文件，日志之外无处可查。
+  const line = "=".repeat(64);
+  console.log(
+    `\n${line}\n` +
+    `[seed] 已创建初始管理员账号\n` +
+    `[seed]   用户名：${SEED_ADMIN_USERNAME}\n` +
+    `[seed]   密码：  ${seed.password}\n` +
+    `[seed] 这串密码仅此一次打印，请立即登录并在「用户管理」中修改。\n` +
+    `[seed] 想避免密码出现在日志里，请预先配置 SEED_ADMIN_PASSWORD 环境变量。\n` +
+    `${line}\n`
+  );
 }
 
 export async function POST(req: NextRequest) {

@@ -103,9 +103,6 @@ function LoginForm() {
             {loading ? "登录中..." : "登录"}
           </button>
 
-          <p className="text-xs text-gray-500 text-center">
-            首次使用：admin / admin123（请登录后修改密码）
-          </p>
         </form>
       </div>
     </div>

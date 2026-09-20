@@ -491,7 +491,7 @@ Expected: 出现 `✓ Ready in …`，无编译错误。
 - [ ] **Step 2: 登录并请求项目页（触发编译）**
 
 ```bash
-curl -s -c /tmp/cj.txt -o /dev/null -w 'login=%{http_code}\n' -X POST http://localhost:3003/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"admin123"}'
+curl -s -c /tmp/cj.txt -o /dev/null -w 'login=%{http_code}\n' -X POST http://localhost:3003/api/auth/login -H 'Content-Type: application/json' -d '{"username":"admin","password":"'"$ADMIN_PASSWORD"'"}'
 curl -s -b /tmp/cj.txt -o /dev/null -w 'project=%{http_code}\n' http://localhost:3003/projects/proj_1780247680545
 sleep 2; grep -iE "⨯|error|Failed to compile" /tmp/dev.log | grep -viE "middleware|lockfile" || echo "no errors"
 ```

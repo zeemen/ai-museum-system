@@ -9,7 +9,8 @@
     "lint": "eslint",
     "skills:sync": "node scripts/sync-skills.mjs",
     "skills:check": "node scripts/sync-skills.mjs --check",
-    "test": "node --experimental-strip-types --test tests/*.test.mts"
+    "test": "node --experimental-strip-types --test tests/*.test.mts",
+    "test:integration": "node --experimental-strip-types --test tests/authz.integration.mts"
   },
   "engines": {
     "node": ">=20 <=22"

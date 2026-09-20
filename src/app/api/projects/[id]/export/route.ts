@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateWordDocument, generateExcelDocument } from "@/lib/exporter";
-import { db } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 export async function GET(
   req: NextRequest,
@@ -9,10 +9,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const project = db.getProject(id);
-    if (!project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
+    const project = auth.project;
 
     const { searchParams } = new URL(req.url);
     const format = searchParams.get("format");

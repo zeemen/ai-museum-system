@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 export async function PATCH(
   req: NextRequest,
@@ -8,6 +9,8 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params;
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
     const { stage, content } = await req.json();
     if (!stage || content === undefined) {
       return NextResponse.json({ error: "stage and content are required" }, { status: 400 });

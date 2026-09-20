@@ -3,12 +3,15 @@ import { runPromptSubPartition } from "@/lib/promptSubPartitionRunner";
 import { spKey } from "@/lib/promptSubPartitionRunner";
 import { AgentStreamCallback } from "@/lib/agentRunner";
 import { resolveModelOverride } from "@/lib/modelResolve";
+import { authorizeProject } from "@/lib/authz";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const auth = await authorizeProject(id);
+  if (auth.denied) return auth.denied;
   const body = await req.json();
   const { areaId, unitId, spId, cameraAngle, resolution, aspectRatio } = body;
 

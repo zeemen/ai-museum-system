@@ -3,6 +3,7 @@ import { runSubAgentAutoMatch } from "@/lib/designAutoMatch";
 import { AgentStreamCallback } from "@/lib/agentRunner";
 import { resolveModelOverride } from "@/lib/modelResolve";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 // AI 智能匹配各组配置参数，支持 04 展示设计全部 4 个子 Agent
 // （exhibit_design / wall_design / lighting_design / digital_design）。
@@ -11,6 +12,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const auth = await authorizeProject(id);
+  if (auth.denied) return auth.denied;
   const body = await req.json();
   const {
     disciplineId,

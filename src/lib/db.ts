@@ -70,6 +70,11 @@ export interface Project {
   restrictions: string;
   status: string; // 'parsing' | 'curating' | 'designing' | 'prompting' | 'exporting' | 'completed'
   createdAt: string;
+  /**
+   * 创建者 user id。决定谁能读写该项目（admin 不受限）。
+   * 可选仅为兼容归属机制上线前的存量数据——initDb 会把它们回填给管理员。
+   */
+  createdBy?: string;
   // Extended project profile fields (optional for backward compatibility)
   client?: string;            // 委托方/甲方单位
   location?: string;          // 项目地址
@@ -346,6 +351,20 @@ export function initDb() {
         }
       }
       
+      // 一次性回填：归属机制上线前建的项目没有 createdBy。统一归给管理员账号，
+      // 使其在新的按人访问规则下仍然可达（且对普通用户不可见）。
+      const rawProjects = current.projects as Array<{ createdBy?: string }> | undefined;
+      const rawUsers = current.users as Array<{ id?: string; role?: string }> | undefined;
+      const adminId = rawUsers?.find((u) => u?.role === "admin")?.id;
+      if (Array.isArray(rawProjects) && adminId) {
+        for (const project of rawProjects) {
+          if (project && !project.createdBy) {
+            project.createdBy = adminId;
+            updated = true;
+          }
+        }
+      }
+
       if (updated) {
         fs.writeFileSync(DB_FILE, JSON.stringify(current, null, 2), "utf-8");
       }

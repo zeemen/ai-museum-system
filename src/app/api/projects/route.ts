@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, Project } from "@/lib/db";
+import { getSession } from "@/lib/session";
+import { canAccessProject } from "@/lib/authz";
 import { errorMessage } from "@/lib/errors";
 
 export async function GET() {
   try {
-    const list = db.getProjects();
+    const session = await getSession();
+    if (!session.userId) {
+      return NextResponse.json({ error: "未登录" }, { status: 401 });
+    }
+    // 与 authorizeProject 共用同一个判定，避免列表能看见、详情打不开（或反之）。
+    const list = db.getProjects().filter((p) => canAccessProject(p, session));
     return NextResponse.json(list);
   } catch (err: unknown) {
     return NextResponse.json({ error: errorMessage(err) }, { status: 500 });
@@ -23,6 +30,11 @@ interface CreateProjectBody {
 
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSession();
+    if (!session.userId) {
+      return NextResponse.json({ error: "未登录" }, { status: 401 });
+    }
+
     const body = (await req.json()) as CreateProjectBody;
     const { name, scale, restrictions, exhibitionArea, tempArea, functionalArea, budget } = body;
 
@@ -50,6 +62,7 @@ export async function POST(req: NextRequest) {
       restrictions: restrictions || "",
       status: "parsing",
       createdAt: new Date().toISOString(),
+      createdBy: session.userId,
       sourceDocTypes: [],
       exhibitionArea: exhibitionArea || "",
       tempArea: tempArea || "",

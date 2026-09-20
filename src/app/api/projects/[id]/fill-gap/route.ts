@@ -4,6 +4,7 @@ import { resolveModelOverride } from "@/lib/modelResolve";
 import { db } from "@/lib/db";
 import type { ApiKeyStore } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject, denialMessage } from "@/lib/authz";
 import { buildGapFillPrompt, minCharsFor, parseNewUnitResponse } from "@/lib/gapFillPrompt";
 import type { GapLevel, GapFillContext } from "@/lib/gapFillPrompt";
 
@@ -50,12 +51,14 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const auth = await authorizeProject(id);
+  if (auth.denied) return sseError(denialMessage(auth.reason));
+
   const body = await req.json();
   const level = body?.level as GapLevel;
   const context = (body?.context ?? {}) as GapFillContext;
 
   if (!LEVELS.includes(level)) return sseError(`level 必须是 ${LEVELS.join(" / ")} 之一。`);
-  if (!db.getProject(id)) return sseError("项目不存在。");
 
   const modelOverride = resolveModelOverride(body);
   if (!modelOverride?.apiKey) {

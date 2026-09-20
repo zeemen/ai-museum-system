@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { db } from "@/lib/db";
 import { generateCurationDoc, curationDocTitle, CurationDocKind } from "@/lib/curationDocs";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 const VALID: CurationDocKind[] = ["curation", "content", "layout"];
 
@@ -11,10 +11,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const project = db.getProject(id);
-    if (!project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
+    const project = auth.project;
 
     const docParam = new URL(req.url).searchParams.get("doc") as CurationDocKind | null;
     const kind: CurationDocKind = docParam && VALID.includes(docParam) ? docParam : "layout";

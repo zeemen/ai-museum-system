@@ -4,12 +4,15 @@ import { AgentStreamCallback } from "@/lib/agentRunner";
 import { resolveModelOverride } from "@/lib/modelResolve";
 import type { UploadedMaterial } from "@/lib/designMatchTypes";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const auth = await authorizeProject(id);
+  if (auth.denied) return auth.denied;
   const body = await req.json();
   const { disciplineId, areaConfig, spaceCondition, archCondition, styleDescConfig, exhibitConfig, wallConfig, graphicConfig, lightingConfig, multimediaConfig, styleDescText } = body;
 

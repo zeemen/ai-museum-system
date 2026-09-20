@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, ReviewFeedback } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 interface FeedbackBody {
   stage?: string;
@@ -16,6 +17,8 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
     const body = (await req.json()) as FeedbackBody;
     const { stage, score, comment, isApproved, issues } = body;
 

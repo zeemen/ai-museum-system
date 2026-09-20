@@ -3,6 +3,7 @@ import { runAgentStage, CurationParams, AgentStreamCallback } from "@/lib/agentR
 import { db } from "@/lib/db";
 import { resolveModelOverride } from "@/lib/modelResolve";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 /**
  * runAgentStage 实际实现了的阶段。
@@ -21,6 +22,8 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+  const auth = await authorizeProject(id);
+  if (auth.denied) return auth.denied;
   const body = await req.json();
   const { stage, hallTypes, hallSubtypes, hallThemes, styleDesc, areaCount, unitCounts, subPartitionCounts, autoStructure, existingOutline, reviseWeight } = body;
 

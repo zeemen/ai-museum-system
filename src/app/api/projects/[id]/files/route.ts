@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 interface FileUploadBody {
   name?: string;
@@ -17,8 +18,9 @@ export async function POST(
 ) {
   try {
     const { id } = await params;
-    const project = db.getProject(id);
-    if (!project) return NextResponse.json({ error: "Project not found" }, { status: 404 });
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
+    const project = auth.project;
 
     const body = (await req.json()) as FileUploadBody;
     const { name, size, docTypeLabel, url, type, parsedText } = body;
@@ -58,12 +60,18 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
     const url = new URL(req.url);
     const fileId = url.searchParams.get("fileId");
     if (!fileId) return NextResponse.json({ error: "fileId required" }, { status: 400 });
 
     const files = db.getProjectFiles(id);
     const target = files.find((f) => f.id === fileId);
+    // 此前无论 target 是否属于本项目都照删，可跨项目删除他人文件。
+    if (!target) {
+      return NextResponse.json({ error: "File not found" }, { status: 404 });
+    }
 
     db.deleteFile(fileId);
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { authorizeProject } from "@/lib/authz";
 
 export async function GET(
   req: NextRequest,
@@ -8,10 +9,9 @@ export async function GET(
 ) {
   try {
     const { id } = await params;
-    const project = db.getProject(id);
-    if (!project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
+    const project = auth.project;
 
     // Bundle files, tasks, outputs, and feedbacks
     const files = db.getProjectFiles(id);
@@ -39,10 +39,9 @@ export async function PATCH(
 ) {
   try {
     const { id } = await params;
-    const project = db.getProject(id);
-    if (!project) {
-      return NextResponse.json({ error: "Project not found" }, { status: 404 });
-    }
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
+    const project = auth.project;
     const body = (await req.json()) as Record<string, unknown>;
     const EDITABLE_FIELDS = [
       "name", "type", "theme", "scale", "style", "restrictions",
@@ -69,6 +68,8 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params;
+    const auth = await authorizeProject(id);
+    if (auth.denied) return auth.denied;
     const success = db.deleteProject(id);
     if (!success) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });

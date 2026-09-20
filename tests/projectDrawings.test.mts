@@ -19,7 +19,7 @@ const DB_FILE = path.join(TMP, "data", "db.json");
 
 const fileStore = await import(mod("fileStore"));
 const { loadArchDrawings, hasArchDrawings, MAX_DRAWINGS_PER_CALL } = await import(mod("projectDrawings"));
-const { resolveModelOverride } = await import(mod("modelResolve"));
+const { resolveModelOverride, materialsToImages } = await import(mod("modelResolve"));
 
 const ARCH = "[业主提供] 建筑图纸";
 const PNG = Buffer.from("89504e470d0a1a0a0000000d49484452", "hex"); // 够当作图片字节用
@@ -134,4 +134,55 @@ test("删除单张图片不影响同项目其它图片", () => {
   assert.deepEqual(fileStore.readImage(b), PNG);
   fileStore.deleteImage(undefined); // 不该抛
   fileStore.deleteImage("../../etc/hosts"); // 越界路径应被忽略
+});
+
+// ── 设计面板参考资料：图片同样改为存卷、配置里只留路径 ──
+
+test("参考资料图片按 imagePath 从卷上读回", () => {
+  seed([]);
+  const rel = fileStore.saveImage("p1", "mat1", "image/png", PNG);
+  const imgs = materialsToImages([
+    { name: "材质样册.png", text: "", imagePath: rel, mimeType: "image/png" },
+  ]);
+  assert.equal(imgs.length, 1);
+  assert.equal(imgs[0].base64, PNG.toString("base64"));
+  assert.equal(imgs[0].mimeType, "image/png");
+});
+
+test("早期内联的 imageBase64 仍然兼容", () => {
+  const imgs = materialsToImages([
+    { name: "旧图.png", text: "", imageBase64: "AAAA", mimeType: "image/jpeg" },
+  ]);
+  assert.deepEqual(imgs, [{ base64: "AAAA", mimeType: "image/jpeg" }]);
+});
+
+test("两者都在时以 imagePath 为准", () => {
+  const rel = fileStore.saveImage("p1", "mat2", "image/png", PNG);
+  const imgs = materialsToImages([
+    { name: "x.png", text: "", imagePath: rel, imageBase64: "陈旧内容", mimeType: "image/png" },
+  ]);
+  assert.equal(imgs[0].base64, PNG.toString("base64"), "应读磁盘而不是用旧的内联内容");
+});
+
+test("磁盘文件缺失的资料被跳过，纯文本资料不产生图像", () => {
+  const rel = fileStore.saveImage("p1", "mat3", "image/png", PNG);
+  const imgs = materialsToImages([
+    { name: "没了.png", text: "", imagePath: "uploads/p1/不存在.png", mimeType: "image/png" },
+    { name: "说明.txt", text: "这是文字资料" },
+    { name: "在的.png", text: "", imagePath: rel, mimeType: "image/png" },
+  ]);
+  assert.equal(imgs.length, 1, "只应剩下真实存在的那张图");
+});
+
+test("有图片资料时同样会切到视觉模型", () => {
+  seed([], {
+    gemini: "k-visual", openai: "k-text",
+    text_model_provider: "openai", text_model_name: "gpt-text",
+    visual_model_provider: "gemini", visual_model_name: "gemini-visual",
+  });
+  const rel = fileStore.saveImage("p1", "mat4", "image/png", PNG);
+  const withImage = resolveModelOverride({}, [{ name: "a.png", text: "", imagePath: rel, mimeType: "image/png" }]);
+  assert.equal(withImage?.modelName, "gemini-visual");
+  const textOnly = resolveModelOverride({}, [{ name: "a.txt", text: "文字" }]);
+  assert.equal(textOnly?.modelName, "gpt-text");
 });

@@ -202,6 +202,7 @@ function OutputTree({ areas, curationAreas }: { areas: Record<string, SpaceAreaO
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export default function SpaceDesignPanel({
+  projectId,
   curationData,
   spaceOut,
   defaultRunParams,
@@ -343,6 +344,7 @@ export default function SpaceDesignPanel({
           {/* Exhibit items menu panel */}
           {exhibitItemConfig && (
             <ExhibitItemPanel
+              projectId={projectId}
               curationData={curationData}
               config={exhibitItemConfig}
               onChange={onExhibitItemChange}
@@ -357,6 +359,7 @@ export default function SpaceDesignPanel({
           {/* Wall design menu panel */}
           {wallDesignConfig && (
             <WallDesignPanel
+              projectId={projectId}
               curationData={curationData}
               config={wallDesignConfig}
               onChange={onWallDesignChange}
@@ -371,6 +374,7 @@ export default function SpaceDesignPanel({
           {/* Graphic design menu panel */}
           {graphicDesignConfig && (
             <GraphicDesignPanel
+              projectId={projectId}
               curationData={curationData}
               config={graphicDesignConfig}
               onChange={onGraphicDesignChange}
@@ -386,6 +390,7 @@ export default function SpaceDesignPanel({
           {/* Lighting design menu panel */}
           {lightingDesignConfig && (
             <LightingDesignPanel
+              projectId={projectId}
               curationData={curationData}
               config={lightingDesignConfig}
               onChange={onLightingDesignChange}
@@ -400,6 +405,7 @@ export default function SpaceDesignPanel({
           {/* Multimedia design menu panel */}
           {multimediaDesignConfig && (
             <MultimediaDesignPanel
+              projectId={projectId}
               curationData={curationData}
               config={multimediaDesignConfig}
               onChange={onMultimediaDesignChange}
@@ -414,6 +420,7 @@ export default function SpaceDesignPanel({
           {/* Ceiling design menu panel */}
           {ceilingDesignConfig && (
             <CeilingDesignPanel
+              projectId={projectId}
               curationData={curationData}
               config={ceilingDesignConfig}
               archCondition={archCondition}

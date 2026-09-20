@@ -9,12 +9,26 @@ import { db } from "./db";
 import type { ApiKeyStore } from "./db";
 import type { ModelOverride, LLMImage } from "./agentRunner";
 import type { UploadedMaterial } from "./designMatchTypes";
+import { readImage } from "./fileStore";
 
-/** Extract the image materials as LLM image parts (filters out text-only ones). */
+/**
+ * 取出图片类参考资料，转成可发给模型的图像。
+ *
+ * 新上传的图片存在卷上、配置里只留 imagePath，这里按需读回；imageBase64 是早期
+ * 直接内联进配置的写法，仍然兼容。磁盘文件缺失的条目跳过，不影响其余图片。
+ */
 export function materialsToImages(materials?: UploadedMaterial[]): LLMImage[] {
-  return (materials ?? [])
-    .filter((m) => !!m.imageBase64)
-    .map((m) => ({ base64: m.imageBase64 as string, mimeType: m.mimeType ?? "image/png" }));
+  const images: LLMImage[] = [];
+  for (const m of materials ?? []) {
+    const mimeType = m.mimeType ?? "image/png";
+    if (m.imagePath) {
+      const bytes = readImage(m.imagePath);
+      if (bytes) images.push({ base64: bytes.toString("base64"), mimeType });
+      continue;
+    }
+    if (m.imageBase64) images.push({ base64: m.imageBase64, mimeType });
+  }
+  return images;
 }
 
 /** One model config as sent over the wire by RunParamsPanel (per category). */

@@ -1,16 +1,18 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import { readMaterialFile, deleteMaterialImage, MATERIAL_ACCEPT } from "@/lib/materialUpload";
 import { ChevronDown, ChevronRight, Save, Package, Upload, FileText, X, Wand2, Loader2 } from "lucide-react";
 import {
   EXA_OPTIONS, EXB_OPTIONS, EXC_OPTIONS, EXD_OPTIONS, EXE_OPTIONS, EXF_OPTIONS,
-  SubPartitionExhibitState, ExhibitItemConfig, UploadedMaterial,
+  SubPartitionExhibitState, ExhibitItemConfig,
   countExhibitSelections,
 } from "@/lib/exhibitItemOptions";
 import { effectiveSubPartitions } from "@/lib/effectiveSubPartitions";
 import type { CurationData, CurationArea, CurationUnit } from "@/lib/curationTypes";
 
 interface ExhibitItemPanelProps {
+  projectId: string;
   curationData: CurationData;
   config: ExhibitItemConfig;
   onChange: (config: ExhibitItemConfig) => void;
@@ -21,9 +23,6 @@ interface ExhibitItemPanelProps {
   canAutoMatch?: boolean; // 是否已配置模型 API Key
 }
 
-const UPLOAD_ACCEPT = ".txt,.md,.markdown,.json,.csv,.text,.png,.jpg,.jpeg,.webp";
-const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // 图片上限 4MB
-const IMAGE_EXT_RE = /\.(png|jpe?g|webp)$/i;
 
 // ─── Single chip ──────────────────────────────────────────────────────────────
 
@@ -130,6 +129,7 @@ function SubPartitionConfig({
 // ─── Main panel ───────────────────────────────────────────────────────────────
 
 export default function ExhibitItemPanel({
+  projectId,
   curationData,
   config,
   onChange,
@@ -152,32 +152,21 @@ export default function ExhibitItemPanel({
   const EMPTY_SP: SubPartitionExhibitState = { exa: [], exb: [], exc: [], exd: [], exe: [], exf: [] };
 
   // ── Module-level material upload ──
-  const handleFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (fileRef.current) fileRef.current.value = "";
     if (!file) return;
-    if (!new RegExp(`(${UPLOAD_ACCEPT.replace(/\./g, "\\.").replace(/,/g, "|")})$`, "i").test(file.name)) {
-      alert("暂仅支持 .txt / .md / .json / .csv 等文本文件。Word、PDF、Excel 请先导出/复制为文本后再上传。");
-      return;
-    }
-    const isImage = file.type.startsWith("image/") || IMAGE_EXT_RE.test(file.name);
-    if (isImage && file.size > MAX_IMAGE_BYTES) {
-      alert("图片过大，请上传小于 4MB 的图片。");
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      const next: UploadedMaterial = isImage
-        ? { name: file.name, text: "", imageBase64: String(reader.result ?? ""), mimeType: file.type || "image/png" }
-        : { name: file.name, text: String(reader.result ?? "") };
+    try {
+      const next = await readMaterialFile(file, projectId);
       onChange({ ...config, materials: [...materials, next] });
-    };
-    reader.onerror = () => alert("文件读取失败，请重试或改为粘贴内容。");
-    if (isImage) reader.readAsDataURL(file);
-    else reader.readAsText(file);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "文件读取失败，请重试或改为粘贴内容。");
+    }
   };
 
   const removeMaterial = (idx: number) => {
+    // 图片存在卷上，从配置里移除的同时要把文件删掉，否则会越攒越多。
+    void deleteMaterialImage(projectId, materials[idx]?.imagePath);
     onChange({ ...config, materials: materials.filter((_, i) => i !== idx) });
   };
 
@@ -257,7 +246,7 @@ export default function ExhibitItemPanel({
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[13px] font-semibold text-gray-200">资料上传与 AI 智能匹配</span>
               <div className="flex items-center gap-2">
-                <input ref={fileRef} type="file" accept={UPLOAD_ACCEPT} onChange={handleFile} className="hidden" />
+                <input ref={fileRef} type="file" accept={MATERIAL_ACCEPT} onChange={handleFile} className="hidden" />
                 <button
                   type="button"
                   onClick={() => fileRef.current?.click()}
@@ -286,7 +275,7 @@ export default function ExhibitItemPanel({
                   <div key={i} className="flex items-center gap-2 px-2 py-1 rounded bg-black/20 border border-white/5">
                     <FileText className="h-3 w-3 text-purple-400 flex-shrink-0" />
                     <span className="text-[13px] text-gray-200 flex-1 truncate">{m.name}</span>
-                    <span className="text-xs text-gray-400">{m.imageBase64 ? "图片" : `${m.text.length} 字`}</span>
+                    <span className="text-xs text-gray-400">{(m.imagePath || m.imageBase64) ? "图片" : `${m.text.length} 字`}</span>
                     <button type="button" onClick={() => removeMaterial(i)} className="text-gray-400 hover:text-red-400">
                       <X className="h-3 w-3" />
                     </button>

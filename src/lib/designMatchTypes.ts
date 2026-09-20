@@ -17,6 +17,11 @@ export interface UploadedMaterial {
   // routed to the multimodal "visual" model and the image is sent to it.
   imageBase64?: string;
   mimeType?: string;
+  /**
+   * 图片在卷上的相对路径（相对 data/）。新上传的图片走这个字段，
+   * imageBase64 仅为兼容早期写法保留——两者都存在时以 imagePath 为准。
+   */
+  imagePath?: string;
 }
 
 // 单个配置组的描述：字段名、中文标题、最大可选数、菜单库选项。

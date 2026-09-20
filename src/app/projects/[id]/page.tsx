@@ -3,8 +3,7 @@
 import React, { useState, useEffect, use } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft, Loader2, FileText, CheckCircle2,
-  Lock, Download, Star,
+  ArrowLeft, Loader2, CheckCircle2, Download,
   ListOrdered, LayoutGrid, Sparkles, FileSpreadsheet, AlertCircle,
   Settings2, ChevronDown, Palette, Type, DoorOpen
 } from "lucide-react";
@@ -52,6 +51,11 @@ import { buildDefaultMultimediaDesignConfig } from "@/lib/multimediaDesignOption
 import type { CurationData, CurationArea } from "@/lib/curationTypes";
 import type { Project, AgentTask, AgentOutput, FileAsset } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
+import { createStageConfigSaver } from "@/lib/stageConfigClient";
+import { consumeSSE } from "@/lib/sseClient";
+import ExportStagePanel from "@/components/ExportStagePanel";
+import ReviewFeedbackBar from "@/components/ReviewFeedbackBar";
+import VersionComparePanel, { type VersionEntry } from "@/components/VersionComparePanel";
 
 /**
  * Curation output as read from the DB. Either the structured {@link CurationData}
@@ -92,16 +96,6 @@ interface ProjectApiResponse {
   tasks?: AgentTask[];
   outputs: AgentOutput[];
 }
-
-/**
- * A stored output row as surfaced in the version-history panel. Extends
- * {@link AgentOutput} with the optional version-metadata fields the UI reads.
- */
-type VersionEntry = AgentOutput & {
-  version?: number;
-  comment?: string;
-  createdAt?: string;
-};
 
 /** Attach the per-user 文字/视觉 model selections to a request body (provider+model;
  *  the API key is resolved server-side per provider). */
@@ -634,35 +628,19 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok || !res.body) throw new Error(await res.text());
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let stop = false;
-      while (!stop) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          let event: StreamEvent;
-          try { event = JSON.parse(line.slice(6)); } catch { continue; }
-          if (event.type === "log") setLogs(p => [...p, event.text]);
-          else if (event.type === "chunk") setSynthStreaming(p => p + event.text);
-          else if (event.type === "done") {
-            setSynthOut(p => ({ ...p, [event.key as string]: event.spOutput as SpSynthResult }));
-            setLogs(p => [...p, `[${key}] 合成完成`]);
-            succeeded = true;
-          } else if (event.type === "error") {
-            setLogs(p => [...p, `[${key}] 失败: ${event.msg}`]);
-            failure = String(event.msg);
-            stop = true; break;
-          }
+      await consumeSSE<StreamEvent>(res, async (event): Promise<void | "stop"> => {
+        if (event.type === "log") setLogs(p => [...p, event.text]);
+        else if (event.type === "chunk") setSynthStreaming(p => p + event.text);
+        else if (event.type === "done") {
+          setSynthOut(p => ({ ...p, [event.key as string]: event.spOutput as SpSynthResult }));
+          setLogs(p => [...p, `[${key}] 合成完成`]);
+          succeeded = true;
+        } else if (event.type === "error") {
+          setLogs(p => [...p, `[${key}] 失败: ${event.msg}`]);
+          failure = String(event.msg);
+          return "stop";
         }
-      }
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setLogs(p => [...p, `[${key}] 错误: ${msg}`]);
@@ -796,81 +774,26 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     }
   };
 
-  const handleSaveAreaConfig = async (config: AreaSizeConfig) => {
-    setSavingAreaConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "space_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setAreaConfig(config);
-    } finally {
-      setSavingAreaConfig(false);
-    }
-  };
+  const handleSaveAreaConfig = createStageConfigSaver<AreaSizeConfig>(
+    id, "space_config", setAreaConfig, setSavingAreaConfig,
+  );
 
-  const handleSaveSpaceCondition = async (config: SpaceConditionConfig) => {
-    setSavingSpaceCondition(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "space_condition", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setSpaceCondition(config);
-    } finally {
-      setSavingSpaceCondition(false);
-    }
-  };
+  const handleSaveSpaceCondition = createStageConfigSaver<SpaceConditionConfig>(
+    id, "space_condition", setSpaceCondition, setSavingSpaceCondition,
+  );
 
-  const handleSaveExhibitionStyle = async (config: ExhibitionStyleConfig) => {
-    setSavingExhibitionStyle(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "exhibition_style", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setExhibitionStyle(config);
-    } finally {
-      setSavingExhibitionStyle(false);
-    }
-  };
+  const handleSaveExhibitionStyle = createStageConfigSaver<ExhibitionStyleConfig>(
+    id, "exhibition_style", setExhibitionStyle, setSavingExhibitionStyle,
+  );
 
-  const handleSaveTitleDesign = async (config: TitleDesignConfig) => {
-    setSavingTitleDesign(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "title_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setTitleDesignConfig(config);
-    } finally {
-      setSavingTitleDesign(false);
-    }
-  };
+  const handleSaveTitleDesign = createStageConfigSaver<TitleDesignConfig>(
+    id, "title_design_config", setTitleDesignConfig, setSavingTitleDesign,
+  );
 
   // Stage 04 序厅设计 · 保存
-  const handleSavePrefaceDesign = async (config: PrefaceDesignConfig) => {
-    setSavingPrefaceDesign(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "preface_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setPrefaceDesignConfig(config);
-    } finally {
-      setSavingPrefaceDesign(false);
-    }
-  };
+  const handleSavePrefaceDesign = createStageConfigSaver<PrefaceDesignConfig>(
+    id, "preface_design_config", setPrefaceDesignConfig, setSavingPrefaceDesign,
+  );
 
   // Stage 04 序厅设计 · AI 智能建议 (SSE → 应用并持久化整套配置)
   const runPrefaceAdviseSSE = async () => {
@@ -885,32 +808,17 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok || !res.body) throw new Error(await res.text());
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let stop = false;
-      while (!stop) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          let event: StreamEvent;
-          try { event = JSON.parse(line.slice(6)); } catch { continue; }
-          if (event.type === "log") setLogs(p => [...p, event.text]);
-          else if (event.type === "done") {
-            setPrefaceAdviseRationale(event.rationale || "");
-            await handleSavePrefaceDesign(event.config as PrefaceDesignConfig);
-            setLogs(p => [...p, `[序厅] 智能建议已应用${event.usedLLM ? "" : "（规则默认）"}`]);
-          } else if (event.type === "error") {
-            setLogs(p => [...p, `[序厅] 建议失败: ${event.msg}`]);
-            stop = true; break;
-          }
+      await consumeSSE<StreamEvent>(res, async (event): Promise<void | "stop"> => {
+        if (event.type === "log") setLogs(p => [...p, event.text]);
+        else if (event.type === "done") {
+          setPrefaceAdviseRationale(event.rationale || "");
+          await handleSavePrefaceDesign(event.config as PrefaceDesignConfig);
+          setLogs(p => [...p, `[序厅] 智能建议已应用${event.usedLLM ? "" : "（规则默认）"}`]);
+        } else if (event.type === "error") {
+          setLogs(p => [...p, `[序厅] 建议失败: ${event.msg}`]);
+          return "stop";
         }
-      }
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setLogs(p => [...p, `[序厅] 错误: ${msg}`]);
@@ -934,34 +842,19 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok || !res.body) throw new Error(await res.text());
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let stop = false;
-      while (!stop) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          let event: StreamEvent;
-          try { event = JSON.parse(line.slice(6)); } catch { continue; }
-          if (event.type === "log") setLogs(p => [...p, event.text]);
-          else if (event.type === "chunk") setPrefaceOptimizeStreaming(p => p + event.text);
-          else if (event.type === "done") {
-            const result = { cn: event.cn, en: event.en };
-            setPrefaceOptimizeResult(result);
-            await handleSavePrefaceDesign({ ...prefaceDesignConfig, prompt: result });
-            setLogs(p => [...p, `[序厅] 出图描述优化完成`]);
-          } else if (event.type === "error") {
-            setLogs(p => [...p, `[序厅] 优化失败: ${event.msg}`]);
-            stop = true; break;
-          }
+      await consumeSSE<StreamEvent>(res, async (event): Promise<void | "stop"> => {
+        if (event.type === "log") setLogs(p => [...p, event.text]);
+        else if (event.type === "chunk") setPrefaceOptimizeStreaming(p => p + event.text);
+        else if (event.type === "done") {
+          const result = { cn: event.cn, en: event.en };
+          setPrefaceOptimizeResult(result);
+          await handleSavePrefaceDesign({ ...prefaceDesignConfig, prompt: result });
+          setLogs(p => [...p, `[序厅] 出图描述优化完成`]);
+        } else if (event.type === "error") {
+          setLogs(p => [...p, `[序厅] 优化失败: ${event.msg}`]);
+          return "stop";
         }
-      }
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setLogs(p => [...p, `[序厅] 错误: ${msg}`]);
@@ -985,32 +878,17 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok || !res.body) throw new Error(await res.text());
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let stop = false;
-      while (!stop) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          let event: StreamEvent;
-          try { event = JSON.parse(line.slice(6)); } catch { continue; }
-          if (event.type === "log") setLogs(p => [...p, event.text]);
-          else if (event.type === "chunk") setTitleOptimizeStreaming(p => p + event.text);
-          else if (event.type === "done") {
-            setTitleOptimizeResult(p => ({ ...p, [event.key as string]: { cn: event.cn, en: event.en } }));
-            setLogs(p => [...p, `[标题板] 优化完成`]);
-          } else if (event.type === "error") {
-            setLogs(p => [...p, `[标题板] 失败: ${event.msg}`]);
-            stop = true; break;
-          }
+      await consumeSSE<StreamEvent>(res, async (event): Promise<void | "stop"> => {
+        if (event.type === "log") setLogs(p => [...p, event.text]);
+        else if (event.type === "chunk") setTitleOptimizeStreaming(p => p + event.text);
+        else if (event.type === "done") {
+          setTitleOptimizeResult(p => ({ ...p, [event.key as string]: { cn: event.cn, en: event.en } }));
+          setLogs(p => [...p, `[标题板] 优化完成`]);
+        } else if (event.type === "error") {
+          setLogs(p => [...p, `[标题板] 失败: ${event.msg}`]);
+          return "stop";
         }
-      }
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setLogs(p => [...p, `[标题板] 错误: ${msg}`]);
@@ -1033,32 +911,17 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok || !res.body) throw new Error(await res.text());
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let stop = false;
-      while (!stop) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          let event: StreamEvent;
-          try { event = JSON.parse(line.slice(6)); } catch { continue; }
-          if (event.type === "log") setLogs(p => [...p, event.text]);
-          else if (event.type === "done") {
-            setTitleAdviseRationale(event.rationale || "");
-            await handleSaveTitleDesign(event.config as TitleDesignConfig);
-            setLogs(p => [...p, `[标题板] 智能建议已应用${event.usedLLM ? "" : "（规则默认）"}`]);
-          } else if (event.type === "error") {
-            setLogs(p => [...p, `[标题板] 建议失败: ${event.msg}`]);
-            stop = true; break;
-          }
+      await consumeSSE<StreamEvent>(res, async (event): Promise<void | "stop"> => {
+        if (event.type === "log") setLogs(p => [...p, event.text]);
+        else if (event.type === "done") {
+          setTitleAdviseRationale(event.rationale || "");
+          await handleSaveTitleDesign(event.config as TitleDesignConfig);
+          setLogs(p => [...p, `[标题板] 智能建议已应用${event.usedLLM ? "" : "（规则默认）"}`]);
+        } else if (event.type === "error") {
+          setLogs(p => [...p, `[标题板] 建议失败: ${event.msg}`]);
+          return "stop";
         }
-      }
+      });
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
       setLogs(p => [...p, `[标题板] 错误: ${msg}`]);
@@ -1098,35 +961,13 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
     }
   };
 
-  const handleSaveArchCondition = async (config: ArchConditionConfig) => {
-    setSavingArchCondition(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "arch_condition", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setArchCondition(config);
-    } finally {
-      setSavingArchCondition(false);
-    }
-  };
+  const handleSaveArchCondition = createStageConfigSaver<ArchConditionConfig>(
+    id, "arch_condition", setArchCondition, setSavingArchCondition,
+  );
 
-  const handleSaveExhibitItemConfig = async (config: ExhibitItemConfig) => {
-    setSavingExhibitItemConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "exhibit_item_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setExhibitItemConfig(config);
-    } finally {
-      setSavingExhibitItemConfig(false);
-    }
-  };
+  const handleSaveExhibitItemConfig = createStageConfigSaver<ExhibitItemConfig>(
+    id, "exhibit_item_config", setExhibitItemConfig, setSavingExhibitItemConfig,
+  );
 
   // AI 智能匹配（04 展示设计各子 Agent 通用）：综合前序输出 + 上传资料，
   // 自动填充各组配置参数供用户复核 / 微调。
@@ -1199,111 +1040,34 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
   const handleAutoMatchCeiling = () =>
     runAutoMatch("ceiling_design", ceilingDesignConfig?.materials ?? [], setCeilingDesignConfig);
 
-  const handleSaveCeilingDesignConfig = async (config: CeilingDesignConfig) => {
-    setSavingCeilingDesignConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "ceiling_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setCeilingDesignConfig(config);
-    } finally {
-      setSavingCeilingDesignConfig(false);
-    }
-  };
+  const handleSaveCeilingDesignConfig = createStageConfigSaver<CeilingDesignConfig>(
+    id, "ceiling_design_config", setCeilingDesignConfig, setSavingCeilingDesignConfig,
+  );
 
-  const handleSaveWallDesignConfig = async (config: WallDesignConfig) => {
-    setSavingWallDesignConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "wall_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setWallDesignConfig(config);
-    } finally {
-      setSavingWallDesignConfig(false);
-    }
-  };
+  const handleSaveWallDesignConfig = createStageConfigSaver<WallDesignConfig>(
+    id, "wall_design_config", setWallDesignConfig, setSavingWallDesignConfig,
+  );
 
-  const handleSaveGraphicDesignConfig = async (config: GraphicDesignConfig) => {
-    setSavingGraphicDesignConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "graphic_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setGraphicDesignConfig(config);
-    } finally {
-      setSavingGraphicDesignConfig(false);
-    }
-  };
+  const handleSaveGraphicDesignConfig = createStageConfigSaver<GraphicDesignConfig>(
+    id, "graphic_design_config", setGraphicDesignConfig, setSavingGraphicDesignConfig,
+  );
 
-  const handleSaveMultimediaDesignConfig = async (config: MultimediaDesignConfig) => {
-    setSavingMultimediaDesignConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "multimedia_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setMultimediaDesignConfig(config);
-    } finally {
-      setSavingMultimediaDesignConfig(false);
-    }
-  };
+  const handleSaveMultimediaDesignConfig = createStageConfigSaver<MultimediaDesignConfig>(
+    id, "multimedia_design_config", setMultimediaDesignConfig, setSavingMultimediaDesignConfig,
+  );
 
-  const handleSaveLightingDesignConfig = async (config: LightingDesignConfig) => {
-    setSavingLightingDesignConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "lighting_design_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setLightingDesignConfig(config);
-    } finally {
-      setSavingLightingDesignConfig(false);
-    }
-  };
+  const handleSaveLightingDesignConfig = createStageConfigSaver<LightingDesignConfig>(
+    id, "lighting_design_config", setLightingDesignConfig, setSavingLightingDesignConfig,
+  );
 
-  const handleSaveCurationEdit = async (data: CurationOutlineData) => {
-    setSavingCuration(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "curation", content: data }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setCurationOut(data);
-    } finally {
-      setSavingCuration(false);
-    }
-  };
+  const handleSaveCurationEdit = createStageConfigSaver<CurationOutlineData>(
+    id, "curation", setCurationOut, setSavingCuration,
+  );
 
   // Persist「拟划分部分数量」等策划结构设置，独立于已生成大纲，下次进入自动恢复。
-  const handleSaveCurationConfig = async (config: CurationConfig) => {
-    setSavingCurationConfig(true);
-    try {
-      const res = await fetch(`/api/projects/${id}/outputs`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ stage: "curation_config", content: config }),
-      });
-      if (!res.ok) throw new Error(await res.text());
-      setCurationConfig(config);
-    } finally {
-      setSavingCurationConfig(false);
-    }
-  };
+  const handleSaveCurationConfig = createStageConfigSaver<CurationConfig>(
+    id, "curation_config", setCurationConfig, setSavingCurationConfig,
+  );
 
   // Map UI stage IDs to the backend stage names persisted in tasks/outputs.
   // UI added "space_environment" (no backend task) and renamed "space_design" → "display_design".
@@ -1784,149 +1548,24 @@ export default function ProjectDashboard({ params }: { params: Promise<{ id: str
 
             {/* STAGE 6: EXPORT REPORT VIEW */}
             {activeStage === "export" && (
-              <div className="flex flex-col gap-6">
-                <div className="border-b border-white/5 pb-3">
-                  <h3 className="text-lg font-bold text-white flex items-center gap-1.5">
-                    整合方案一键导出
-                  </h3>
-                  <p className="text-sm text-gray-500 mt-1">下载 Word 格式策展大纲与 Excel 格式组空间设计 Prompt 矩阵</p>
-                </div>
-
-                {Object.keys(synthOut).length === 0 && (
-                  <div className="p-4 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 text-sm flex items-center gap-2">
-                    <AlertCircle className="h-4 w-4" />
-                    提示：07 Prompt 集成尚未合成，您依然可以导出，但 Excel 中四平台提示词列将为空白。
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 py-6">
-                  {/* Word document docx export */}
-                  <div className="p-6 rounded-xl bg-white/2 border border-white/5 flex flex-col gap-4 items-center text-center">
-                    <div className="h-16 w-16 rounded-full bg-blue-500/10 text-blue-400 flex items-center justify-center mb-1">
-                      <FileText className="h-8 w-8" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-white">展馆概念策划方案报告 (.docx)</h4>
-                      <p className="text-sm text-gray-500 mt-1 max-w-xs">包含策展定位、内容大纲、布展清单、以及 6 个子 Agent 输出的建筑动线和灯光等空间说明。</p>
-                    </div>
-                    <a
-                      href={`/api/projects/${id}/export?format=word`}
-                      download
-                      className="px-6 py-2.5 text-sm font-semibold text-white bg-primary rounded-lg shadow-lg hover:bg-primary/95 flex items-center gap-1.5 mt-2 transition-all"
-                    >
-                      <Download className="h-4 w-4" />
-                      导出 Word 报告文档
-                    </a>
-                  </div>
-
-                  {/* Excel spreadsheets xlsx export */}
-                  <div className="p-6 rounded-xl bg-white/2 border border-white/5 flex flex-col gap-4 items-center text-center">
-                    <div className="h-16 w-16 rounded-full bg-emerald-500/10 text-emerald-400 flex items-center justify-center mb-1">
-                      <FileSpreadsheet className="h-8 w-8" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-bold text-white">效果图 7 Part Prompt 表格 (.xlsx)</h4>
-                      <p className="text-sm text-gray-500 mt-1 max-w-xs">将各个分部分、单元的 7 维度特征集成表打包，并内置适配 Midjourney、SD 等引擎的生图渲染词。</p>
-                    </div>
-                    <a
-                      href={`/api/projects/${id}/export?format=excel`}
-                      download
-                      className="px-6 py-2.5 text-sm font-semibold text-white bg-accent rounded-lg shadow-lg hover:bg-accent/95 flex items-center gap-1.5 mt-2 transition-all"
-                    >
-                      <Download className="h-4 w-4" />
-                      导出 Excel 组 Prompt 矩阵
-                    </a>
-                  </div>
-                </div>
-              </div>
+              <ExportStagePanel projectId={id} synthOut={synthOut} />
             )}
 
             {/* Stage review audit form panel */}
             {activeStage !== "export" && (
-              <div className="mt-8 border-t border-white/5 pt-6 flex flex-col gap-4">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-base font-bold text-white flex items-center gap-1.5">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                    人机协同：人工审核与版本管理
-                  </h4>
-                  <button
-                    onClick={fetchVersions}
-                    className="text-sm text-primary hover:text-white transition-colors"
-                  >
-                    查看历史生成版本对比
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveFeedback} className="grid grid-cols-1 md:grid-cols-3 gap-5 items-end bg-white/2 p-4 rounded-xl border border-white/5">
-                  <div className="flex flex-col gap-1.5 md:col-span-1">
-                    <label className="text-sm text-gray-400">方案质量评分</label>
-                    <div className="flex items-center gap-1">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => setRating(star)}
-                          className="p-0.5 text-amber-400"
-                        >
-                          <Star className={`h-5 w-5 ${rating >= star ? "fill-amber-400" : ""}`} />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5 md:col-span-2">
-                    <label className="text-sm text-gray-400">修改批注或反馈建议</label>
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        placeholder="在此处填写对当前阶段 AI 方案的优化建议，锁定后即可向下游流转"
-                        value={comment}
-                        onChange={(e) => setComment(e.target.value)}
-                        className="flex-1 px-3 py-2 text-sm rounded bg-background border border-gray-800 text-white focus:outline-none focus:border-primary/50"
-                      />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 text-sm font-semibold text-white bg-primary rounded shadow-md hover:bg-primary/95 transition-all flex items-center gap-1.5"
-                      >
-                        <Lock className="h-3.5 w-3.5" />
-                        审核锁定通过
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
+              <ReviewFeedbackBar
+                rating={rating}
+                comment={comment}
+                onRatingChange={setRating}
+                onCommentChange={setComment}
+                onSubmit={handleSaveFeedback}
+                onOpenVersions={fetchVersions}
+              />
             )}
 
             {/* Version compare panel popup modal */}
             {showCompare && (
-              <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-                <div className="glass-panel w-full max-w-3xl flex flex-col max-h-[85vh] bg-slate-900 border-gray-800 shadow-2xl">
-                  <div className="p-5 border-b border-white/5 flex items-center justify-between">
-                    <h3 className="text-base font-bold text-white">版本变更记录与内容回滚</h3>
-                    <button
-                      onClick={() => setShowCompare(false)}
-                      className="text-gray-400 hover:text-white px-2 py-1 rounded text-sm hover:bg-white/5"
-                    >
-                      关闭
-                    </button>
-                  </div>
-                  <div className="p-5 overflow-y-auto flex-1 flex flex-col gap-4">
-                    {versions.length === 0 ? (
-                      <p className="text-sm text-gray-500 text-center py-12">暂无版本历史记录，多次生成与人工修改将自动保存版本。</p>
-                    ) : (
-                      versions.map((ver) => (
-                        <div key={ver.id} className="p-4 rounded bg-white/2 border border-white/5 flex flex-col gap-2">
-                          <div className="flex items-center justify-between text-sm">
-                            <span className="font-semibold text-primary">版本 v{ver.version}</span>
-                            <span className="text-[11px] text-gray-500">{new Date(ver.createdAt).toLocaleString()}</span>
-                          </div>
-                          <p className="text-sm text-gray-300 italic">备注: {ver.comment}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
+              <VersionComparePanel versions={versions} onClose={() => setShowCompare(false)} />
             )}
 
           </div>

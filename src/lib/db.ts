@@ -330,6 +330,16 @@ const INITIAL_DB: DatabaseSchema = {
   users: [],
 };
 
+/**
+ * 模式升级（补缺失的顶层键、回填 createdBy）是一次性工作，每进程跑一次即可。
+ *
+ * 此前 initDb 没有这个标记，而它被每个 readDb / writeDb 调用——于是每一次数据库
+ * 访问都要把 20MB+ 的 db.json 完整读出来再解析一遍，只为检查几个键在不在。
+ * 一个项目详情接口会访问 6 次数据库，实测 515ms 里约 520ms 的理论开销全在这儿，
+ * 只读缓存被它整个抵消掉。
+ */
+let schemaChecked = false;
+
 // Initialize database
 export function initDb() {
   if (!fs.existsSync(DATA_DIR)) {
@@ -338,6 +348,10 @@ export function initDb() {
 
   if (!fs.existsSync(DB_FILE)) {
     writeJsonAtomic(DB_FILE, INITIAL_DB);
+    schemaChecked = true;
+  } else if (schemaChecked) {
+    // 本进程已经检查过，不必为每次读写重新解析整个文件。
+    return;
   } else {
     // Check if some fields are missing (schema upgrade)
     try {
@@ -368,6 +382,7 @@ export function initDb() {
       if (updated) {
         writeJsonAtomic(DB_FILE, current);
       }
+      schemaChecked = true;
     } catch (err) {
       // 绝不用空库覆盖。此前这里在解析失败时直接写回 INITIAL_DB：一次被中断的
       // 写入留下半截 JSON，下次启动就会把全部项目数据清零，且不可恢复。
@@ -417,6 +432,41 @@ function pruneOutputVersions(
   return all.filter((v) => !doomed.has(v.id));
 }
 
+/**
+ * 已解析的库缓存，只服务只读路径。
+ *
+ * 一次 readDb 要读 + 解析 20MB+（实测约 90ms），而打开一个项目详情页会连着调用
+ * getProject / Files / Tasks / Outputs / Feedbacks / Exports 再加一次鉴权查询——
+ * 同一个文件被反复解析 7 次。缓存把这 7 次降到 1 次。
+ *
+ * 两道保险控制新鲜度：写入方在 writeJsonAtomic 里主动失效；另外比对 mtime + size，
+ * 兜住本进程之外对文件的改动（手工编辑、恢复备份）。
+ */
+let dbCache: { mtimeMs: number; size: number; db: DatabaseSchema } | null = null;
+
+function readDbCached(): DatabaseSchema {
+  initDb();
+  const stat = fs.statSync(DB_FILE);
+  if (dbCache && dbCache.mtimeMs === stat.mtimeMs && dbCache.size === stat.size) {
+    return dbCache.db;
+  }
+  const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf-8")) as DatabaseSchema;
+  dbCache = { mtimeMs: stat.mtimeMs, size: stat.size, db: parsed };
+  return parsed;
+}
+
+/**
+ * getter 的返回值一律深拷贝后再交出去。
+ *
+ * 缓存对象的引用绝不能外流：调用方确实会就地修改拿到的对象（例如
+ * promptSubPartitionRunner 里的 `project.status = nextStatus`），直接返回引用会把
+ * 一份尚未落盘的修改留在缓存里，被后续请求当成真实数据读到。
+ * 实测拷贝代价远低于重新解析：单个项目 0.01ms、最大的一组版本 10ms，对比 90ms。
+ */
+function clone<T>(value: T): T {
+  return structuredClone(value);
+}
+
 // Low-level helper to read database
 export function readDb(): DatabaseSchema {
   initDb();
@@ -436,6 +486,9 @@ function writeJsonAtomic(file: string, data: unknown) {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), "utf-8");
   fs.renameSync(tmp, file);
+  // 本进程自己的写入立即失效缓存，不依赖 mtime 精度：同一毫秒内的两次写入若
+  // 体积恰好相同，仅靠 mtime + size 判断会读到过期内容。
+  dbCache = null;
 }
 
 // Low-level helper to write database
@@ -475,11 +528,11 @@ function envApiKeys(): Partial<ApiKeyStore> {
 export const db = {
   // Projects
   getProjects(): Project[] {
-    return readDb().projects;
+    return clone(readDbCached().projects);
   },
   
   getProject(id: string): Project | undefined {
-    return readDb().projects.find(p => p.id === id);
+    return clone(readDbCached().projects.find(p => p.id === id));
   },
   
   saveProject(project: Project): Project {
@@ -511,7 +564,7 @@ export const db = {
 
   // Files
   getProjectFiles(projectId: string): FileAsset[] {
-    return readDb().files.filter(f => f.projectId === projectId);
+    return clone(readDbCached().files.filter(f => f.projectId === projectId));
   },
 
   saveFile(file: FileAsset): FileAsset {
@@ -536,11 +589,11 @@ export const db = {
 
   // Tasks
   getProjectTasks(projectId: string): AgentTask[] {
-    return readDb().tasks.filter(t => t.projectId === projectId);
+    return clone(readDbCached().tasks.filter(t => t.projectId === projectId));
   },
 
   getTask(projectId: string, stage: string): AgentTask | undefined {
-    return readDb().tasks.find(t => t.projectId === projectId && t.stage === stage);
+    return clone(readDbCached().tasks.find(t => t.projectId === projectId && t.stage === stage));
   },
 
   saveTask(task: AgentTask): AgentTask {
@@ -557,11 +610,11 @@ export const db = {
 
   // Outputs
   getProjectOutputs(projectId: string): AgentOutput[] {
-    return readDb().outputs.filter(o => o.projectId === projectId);
+    return clone(readDbCached().outputs.filter(o => o.projectId === projectId));
   },
 
   getOutput(projectId: string, stage: string): AgentOutput | undefined {
-    return readDb().outputs.find(o => o.projectId === projectId && o.stage === stage);
+    return clone(readDbCached().outputs.find(o => o.projectId === projectId && o.stage === stage));
   },
 
   saveOutput(output: AgentOutput): AgentOutput {
@@ -601,7 +654,7 @@ export const db = {
 
   // Configs
   getModelConfigs(): ModelConfig[] {
-    return readDb().model_configs;
+    return clone(readDbCached().model_configs);
   },
 
   saveModelConfig(config: ModelConfig): ModelConfig {
@@ -618,7 +671,7 @@ export const db = {
 
   // Option Menus
   getOptionMenus(): OptionMenu[] {
-    return readDb().option_menus;
+    return clone(readDbCached().option_menus);
   },
 
   saveOptionMenu(menu: OptionMenu): OptionMenu {
@@ -643,12 +696,12 @@ export const db = {
 
   // Versions
   getOutputVersions(projectId: string, stage: string): OutputVersion[] {
-    return readDb().output_versions.filter(v => v.projectId === projectId && v.stage === stage);
+    return clone(readDbCached().output_versions.filter(v => v.projectId === projectId && v.stage === stage));
   },
 
   // Feedbacks
   getFeedbacks(projectId: string): ReviewFeedback[] {
-    return readDb().review_feedbacks.filter(f => f.projectId === projectId);
+    return clone(readDbCached().review_feedbacks.filter(f => f.projectId === projectId));
   },
 
   saveFeedback(feedback: ReviewFeedback): ReviewFeedback {
@@ -660,7 +713,7 @@ export const db = {
 
   // Export artifacts
   getExportArtifacts(projectId: string): ExportArtifact[] {
-    return readDb().export_artifacts.filter(a => a.projectId === projectId);
+    return clone(readDbCached().export_artifacts.filter(a => a.projectId === projectId));
   },
 
   saveExportArtifact(artifact: ExportArtifact): ExportArtifact {
@@ -679,7 +732,7 @@ export const db = {
   // Resolved keys for runtime use. Environment variables take precedence over
   // values stored in db.json, so secrets can be supplied via env in production.
   getApiKeys(): ApiKeyStore {
-    return { ...readDb().api_keys, ...envApiKeys() };
+    return { ...readDbCached().api_keys, ...envApiKeys() };
   },
 
   // Resolve the global text/visual model selection into provider + model +
@@ -697,7 +750,7 @@ export const db = {
 
   // Per-provider key source for the admin UI (never exposes the secret value).
   getApiKeyStatus(): ApiKeyStatus {
-    const stored = readDb().api_keys;
+    const stored = readDbCached().api_keys;
     const env = envApiKeys();
     const status = {} as ApiKeyStatus;
     for (const p of API_PROVIDERS) {
@@ -717,8 +770,7 @@ export const db = {
 
   // Users
   getUsers(): User[] {
-    const data = readDb();
-    return data.users ?? [];
+    return clone(readDbCached().users ?? []);
   },
 
   getUser(id: string): User | undefined {

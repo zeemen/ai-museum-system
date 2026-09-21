@@ -3,31 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, User, ChevronDown, Settings, Cpu } from "lucide-react";
-import { DEEPSEEK_MODELS } from "@/lib/modelLimits";
-
-const MODEL_OPTIONS: Record<string, { label: string; models: string[] }> = {
-  gemini: {
-    label: "Gemini",
-    models: ["gemini-2.0-flash", "gemini-1.5-pro", "gemini-1.5-flash"],
-  },
-  openai: {
-    label: "OpenAI",
-    models: ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo"],
-  },
-  deepseek: {
-    label: "DeepSeek",
-    // 旧的 deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服。
-    models: [...DEEPSEEK_MODELS],
-  },
-  kimi: {
-    label: "Kimi",
-    models: ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"],
-  },
-  qwen: {
-    label: "通义千问",
-    models: ["qwen-turbo", "qwen-plus", "qwen-max"],
-  },
-};
+import { MODEL_OPTIONS } from "@/lib/modelCatalog";
 
 interface CurrentUser {
   userId: string;

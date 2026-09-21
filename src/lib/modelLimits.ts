@@ -14,8 +14,9 @@
  * Create Chat Completion 接口：max_tokens 取值 1 ～ 384K(393216)。
  */
 
-/** DeepSeek 当前可选模型，UI 下拉与上限表共用这一份，避免下拉给出表里没有的名字。 */
-export const DEEPSEEK_MODELS = ["deepseek-flash", "deepseek-v4-pro"] as const;
+export { DEEPSEEK_MODELS } from "./modelCatalog";
+
+import { CATALOG_MAX_TOKENS } from "./modelCatalog";
 
 /** 供应商默认上限：模型未登记时的保守回退值。 */
 export const PROVIDER_MAX_TOKENS: Record<string, number> = {
@@ -29,16 +30,27 @@ export const PROVIDER_MAX_TOKENS: Record<string, number> = {
 /** 连供应商都不认识时的兜底。 */
 export const DEFAULT_MAX_TOKENS = 8192;
 
-/** 按模型登记的真实上限。键一律小写——resolveMaxTokensCap 按小写查表。 */
-export const MODEL_MAX_TOKENS: Record<string, number> = {
-  // 当前正式名。注意 384K 输出与 1M 上下文共用同一个信封，不能相加。
-  "deepseek-flash": 384000,
-  "deepseek-v4-pro": 384000,
-
-  // 已停服但「仍被接受」的旧名：请求由 DeepSeek-V4.1-Flash 承接，按 Flash 计价。
-  // 名字还能用，上限就不能按 8192 算，否则老项目会在无人察觉中降级 47 倍。
+/**
+ * 不在下拉清单里、但仍被供应商接受的旧名。
+ *
+ * 名字还能用，上限就不能按供应商默认算，否则存着旧名的老项目会在无人察觉中
+ * 降级——deepseek 的旧名若落回 8192，比真实上限低 47 倍。
+ */
+const LEGACY_MAX_TOKENS: Record<string, number> = {
+  // 请求由 DeepSeek-V4.1-Flash 承接，按 Flash 计价
   "deepseek-v4-flash": 384000,
   "deepseek-v4-flash-vision-exp": 384000,
+};
+
+/**
+ * 按模型登记的真实上限。键一律小写——resolveMaxTokensCap 按小写查表。
+ *
+ * 清单里声明了 maxOutputTokens 的模型自动进表，无需在两处各写一遍——
+ * 「同一事实写两份然后漂移」正是这张表错过三次的原因。
+ */
+export const MODEL_MAX_TOKENS: Record<string, number> = {
+  ...CATALOG_MAX_TOKENS,
+  ...LEGACY_MAX_TOKENS,
 };
 
 export interface MaxTokensCap {

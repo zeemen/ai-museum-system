@@ -54,6 +54,24 @@ const DEFAULT_API_BASES: Record<string, string> = {
 const RETIRED_MODELS: Record<string, string> = {
   "deepseek-chat": "deepseek-flash",
   "deepseek-reasoner": "deepseek-flash 或 deepseek-v4-pro",
+
+  // Gemini 官方「Previous models」页：2.0 Flash、2.0 Flash-Lite、3.1 Flash-Lite
+  // Preview、3 Pro Preview 的端点均已关闭（All of these previous model endpoints
+  // are now shut down）。1.5 系列更早，同样不再可用。
+  "gemini-2.0-flash": "gemini-3.5-flash",
+  "gemini-2.0-flash-exp": "gemini-3.5-flash",
+  "gemini-2.0-flash-lite": "gemini-3.1-flash-lite",
+  "gemini-1.5-flash": "gemini-3.5-flash",
+  "gemini-1.5-pro": "gemini-3.5-flash",
+  "gemini-3-pro-preview": "gemini-3.5-flash",
+  "gemini-3.1-flash-lite-preview": "gemini-3.1-flash-lite",
+
+  // OpenAI 现行产品线为 GPT-5.6（sol / terra / luna），官方文档已以它为准。
+  "gpt-4o": "gpt-5.6",
+  "gpt-4o-mini": "gpt-5.6-luna",
+  "gpt-4-turbo": "gpt-5.6",
+  "o1-mini": "gpt-5.6-terra",
+  "o3-mini": "gpt-5.6-terra",
 };
 
 /**

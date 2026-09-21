@@ -5,38 +5,13 @@ import Link from "next/link";
 import { ArrowLeft, Save, Key, Sliders, ListPlus, BookOpen, Trash2, Plus, Settings2, Loader2, Eye, EyeOff, Users, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ModelConfig, OptionMenu } from "@/lib/db";
-import { DEEPSEEK_MODELS } from "@/lib/modelLimits";
-
-const MODEL_PRESETS: Record<string, string[]> = {
-  gemini: ["gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"],
-  openai: ["gpt-4o", "gpt-4o-mini", "o1-mini"],
-  // 旧的 deepseek-chat / deepseek-reasoner 已于 2026-07-24 停服。
-  deepseek: [...DEEPSEEK_MODELS],
-  kimi: ["moonshot-v1-8k", "moonshot-v1-32k"],
-  qwen: ["qwen-max", "qwen-plus", "qwen-turbo"],
-};
-
-// Multimodal (vision-capable) model presets for the global 视觉模型 selector.
-const VISION_MODEL_PRESETS: Record<string, string[]> = {
-  gemini: ["gemini-2.0-flash-exp", "gemini-1.5-pro", "gemini-1.5-flash"],
-  openai: ["gpt-4o", "gpt-4o-mini"],
-  qwen: ["qwen-vl-max", "qwen-vl-plus"],
-  kimi: ["moonshot-v1-8k-vision-preview"],
-  deepseek: [],
-};
+import { MODEL_PRESETS, VISION_MODEL_PRESETS, PROVIDER_LABELS } from "@/lib/modelCatalog";
 
 const MODEL_PURPOSE_ROWS = [
   { kind: "text", label: "文字模型", pp: "text_model_provider", mp: "text_model_name", presets: MODEL_PRESETS },
   { kind: "visual", label: "视觉模型", pp: "visual_model_provider", mp: "visual_model_name", presets: VISION_MODEL_PRESETS },
 ] as const;
 
-const PROVIDER_LABELS: Record<string, string> = {
-  gemini: "Google Gemini",
-  openai: "OpenAI",
-  deepseek: "DeepSeek",
-  kimi: "Kimi (Moonshot)",
-  qwen: "Qwen (通义千问)",
-};
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -437,7 +412,7 @@ export default function AdminDashboard() {
                           </select>
                           <input
                             type="text"
-                            placeholder="模型名称，如 gpt-4o"
+                            placeholder="模型名称，如 gpt-5.6"
                             value={config.model}
                             onChange={(e) => handleConfigChange(index, "model", e.target.value)}
                             className="px-2.5 py-1 text-sm rounded bg-background border border-gray-800 text-white w-28"

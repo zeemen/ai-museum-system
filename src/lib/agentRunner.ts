@@ -1,5 +1,6 @@
 import { db, Project, AgentTask, AgentOutput, ApiKeyStore } from "./db";
 import { resolveMaxTokensCap } from "./modelLimits";
+import { resolveLiveMaxTokens } from "./modelDiscoveryCache";
 import { getMethodology, getStageLabel } from "./methodologies";
 import { errorMessage } from "./errors";
 import { generateCurationInChunks, AREAS_PER_CHUNK } from "./curationChunked";
@@ -519,20 +520,6 @@ export async function runAgentStage(
     const desiredMaxTokens = hasOverride
       ? Math.max(config?.maxTokens ?? 0, 128000)
       : (config?.maxTokens ?? 8000);
-    const cap = resolveMaxTokensCap(effectiveProvider, effectiveModel);
-    const effectiveMaxTokens = Math.min(desiredMaxTokens, cap.limit);
-
-    // 未登记的模型会静默落回供应商默认值，而那通常远低于真实上限。
-    // 不说出来的话，用户只会在十几分钟后收到一句「请调高 maxTokens」——
-    // 可他调不动：这里已经把它钳死了。把真正生效的数字和它的来历摆出来。
-    if (cap.source !== "model" && desiredMaxTokens > cap.limit) {
-      log(
-        `⚠️ 模型「${effectiveModel}」未登记输出上限，本次按${cap.source === "provider" ? `供应商 ${effectiveProvider} 的` : "全局"}默认值 ` +
-        `max_tokens=${cap.limit.toLocaleString()} 发出（期望 ${desiredMaxTokens.toLocaleString()}）。` +
-        `若输出被截断，原因就在这里，而不是你的 maxTokens 配置——请先核对模型名拼写；` +
-        `名字无误则需在 src/lib/modelLimits.ts 的 MODEL_MAX_TOKENS 中登记它的真实上限。`
-      );
-    }
     const effectiveKeys = hasOverride
       ? ({
           ...keys,
@@ -540,6 +527,38 @@ export async function runAgentStage(
           ...(modelOverride!.apiBase ? { [`${modelOverride!.provider}_base`]: modelOverride!.apiBase } : {}),
         } as ApiKeyStore)
       : keys;
+
+    // 输出上限：静态表优先；表里没有就问供应商自己。
+    //
+    // 只在「表里没有」时才发这次请求——模型已登记就完全不触发，正常路径零开销。
+    // 而表里没有恰恰是会判错的那种情况：deepseek-flash 漏登记时静默落到 8192，
+    // 是真实上限的 1/47，报错却让用户去调一个他调不动的参数。
+    let cap = resolveMaxTokensCap(effectiveProvider, effectiveModel);
+    if (cap.source !== "model") {
+      const liveCap = await resolveLiveMaxTokens(
+        effectiveProvider,
+        effectiveModel,
+        effectiveKeys[effectiveProvider as keyof ApiKeyStore] as string | undefined,
+        effectiveKeys[`${effectiveProvider}_base` as keyof ApiKeyStore] as string | undefined
+      );
+      if (liveCap) {
+        cap = { limit: liveCap, source: "live" };
+        log(`模型「${effectiveModel}」的输出上限取自供应商接口：${liveCap.toLocaleString()}（内置表中未登记）。`);
+      }
+    }
+    const effectiveMaxTokens = Math.min(desiredMaxTokens, cap.limit);
+
+    // 连供应商也问不到时才告警。不说出来的话，用户只会在十几分钟后收到一句
+    // 「请调高 maxTokens」——可他调不动：这里已经把它钳死了。
+    if (cap.source !== "model" && cap.source !== "live" && desiredMaxTokens > cap.limit) {
+      log(
+        `⚠️ 模型「${effectiveModel}」未登记输出上限，且未能从供应商接口取到，` +
+        `本次按${cap.source === "provider" ? `供应商 ${effectiveProvider} 的` : "全局"}默认值 ` +
+        `max_tokens=${cap.limit.toLocaleString()} 发出（期望 ${desiredMaxTokens.toLocaleString()}）。` +
+        `若输出被截断，原因就在这里，而不是你的 maxTokens 配置——请先核对模型名拼写；` +
+        `名字无误则需在 src/lib/modelCatalog.ts 中登记它的真实上限。`
+      );
+    }
 
     const isRealApiConfigured = hasOverride || (config && config.provider !== "local" && keys[config.provider as keyof typeof keys]);
 

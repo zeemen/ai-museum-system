@@ -12,24 +12,10 @@ import { db } from "@/lib/db";
 import { getSession } from "@/lib/session";
 import { errorMessage } from "@/lib/errors";
 import { PROVIDERS, MODEL_PRESETS } from "@/lib/modelCatalog";
-import { discoveryRequestFor, parseDiscoveryResponse, type DiscoveredModel } from "@/lib/modelDiscovery";
+import { discoveryRequestFor } from "@/lib/modelDiscovery";
+import { getProviderModels } from "@/lib/modelDiscoveryCache";
 
 export const runtime = "nodejs";
-
-/** 缓存时长。模型清单变动以周/月计，10 分钟足够新，又不至于每次开页面都打外部接口。 */
-const CACHE_TTL_MS = 10 * 60 * 1000;
-
-/** 单次拉取的超时。供应商挂了不能让整个下拉跟着转圈。 */
-const FETCH_TIMEOUT_MS = 8000;
-
-interface CacheEntry {
-  at: number;
-  models: DiscoveredModel[];
-}
-
-// 进程内缓存。刻意不落 db.json——那个文件每次写都要整体重写，
-// 而这是一份随时可重新获取的派生数据，没有持久化的价值。
-const cache = new Map<string, CacheEntry>();
 
 export interface ProviderModels {
   provider: string;
@@ -54,22 +40,14 @@ async function fetchProvider(provider: string): Promise<ProviderModels> {
     const apiKey = keys[provider as keyof typeof keys] as string | undefined;
     const apiBase = keys[`${provider}_base` as keyof typeof keys] as string | undefined;
 
-    const req = discoveryRequestFor(provider, apiKey, apiBase);
-    if (!req) return { ...fallback, note: "未配置 API Key" };
+    // 先判断有没有密钥，好把「没配」和「拉取失败」两种情况分开提示
+    if (!discoveryRequestFor(provider, apiKey, apiBase)) {
+      return { ...fallback, note: "未配置 API Key" };
+    }
 
-    const cached = cache.get(provider);
-    const live = cached && Date.now() - cached.at < CACHE_TTL_MS
-      ? cached.models
-      : await (async () => {
-          const res = await fetch(req.url, {
-            headers: req.headers,
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-          });
-          if (!res.ok) throw new Error(`接口返回 ${res.status}`);
-          const parsed = parseDiscoveryResponse(provider, await res.json());
-          cache.set(provider, { at: Date.now(), models: parsed });
-          return parsed;
-        })();
+    // 与 agentRunner 共用同一份缓存：两处各缓存一份等于各拉各的，
+    // 既多打一倍外部请求，还可能给出不一致的清单。
+    const live = await getProviderModels(provider, apiKey, apiBase);
 
     // 拉到了但一个对话模型都没有，多半是响应结构变了——这种情况宁可用静态清单
     if (live.length === 0) return { ...fallback, note: "接口未返回可用的对话模型" };

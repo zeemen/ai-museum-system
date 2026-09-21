@@ -57,11 +57,12 @@ export interface MaxTokensCap {
   limit: number;
   /**
    * 这个数字从哪来。调用方据此判断要不要告警：
-   * - "model"    按模型登记值，可信
-   * - "provider" 该模型未登记，回退到供应商默认——很可能远低于真实上限
+   * - "model"    按内置表登记值，可信
+   * - "live"     取自供应商自己的 /models 接口，最可信——比任何手工登记都新
+   * - "provider" 该模型未登记且问不到，回退到供应商默认——很可能远低于真实上限
    * - "default"  连供应商都不认识
    */
-  source: "model" | "provider" | "default";
+  source: "model" | "live" | "provider" | "default";
 }
 
 /** 解析某「供应商+模型」允许的输出 max_tokens 上限（模型表优先，供应商兜底）。 */

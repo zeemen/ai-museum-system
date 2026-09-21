@@ -302,3 +302,50 @@ test("限额内的上传正常通过，并回报算上本次的用量", async ()
   const body = await res.json();
   assert.equal(body.usage.textChars >= 200, true, `用量应含本次的 200 字，实际 ${body.usage.textChars}`);
 });
+
+// ── 模型清单动态拉取 ─────────────────────────────────────────────────
+//
+// 这个设计的核心承诺是「永不给出空下拉」：没配密钥、接口挂了、响应变形，
+// 任何一种情况都必须回落到内置清单。沙箱里本来就没有任何 API Key，
+// 正好是验证降级路径的现成条件。
+test("未登录不能拉模型清单（会触发带密钥的外部请求）", async () => {
+  const res = await fetch(`${base}/api/models`, { signal: AbortSignal.timeout(20000) });
+  assert.equal(res.status, 401);
+});
+
+test("没有 API Key 时回落到内置清单，而不是返回空下拉", async () => {
+  const res = await fetch(`${base}/api/models`, {
+    headers: { Cookie: `museum_session=${adminCookie}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.ok(Array.isArray(body.providers), "应返回 providers 数组");
+  assert.equal(body.providers.length, 5, "五家供应商都要有结果");
+
+  for (const p of body.providers) {
+    assert.ok(p.models.length > 0, `${p.provider} 的清单是空的——下拉会没东西可选`);
+    assert.equal(p.source, "static", `${p.provider} 无密钥时应标记为内置清单`);
+  }
+});
+
+test("回落时如实标注原因，且不泄露任何密钥信息", async () => {
+  const res = await fetch(`${base}/api/models`, {
+    headers: { Cookie: `museum_session=${adminCookie}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  const raw = JSON.stringify(await res.json());
+  assert.match(raw, /未配置 API Key/);
+  assert.ok(!/sk-|Bearer|AIza/.test(raw), "响应里不得出现任何疑似密钥的片段");
+});
+
+test("可按 provider 单独拉取", async () => {
+  const res = await fetch(`${base}/api/models?provider=deepseek`, {
+    headers: { Cookie: `museum_session=${adminCookie}` },
+    signal: AbortSignal.timeout(30000),
+  });
+  const body = await res.json();
+  assert.equal(body.providers.length, 1);
+  assert.equal(body.providers[0].provider, "deepseek");
+  assert.ok(body.providers[0].models.includes("deepseek-flash"));
+});

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, User, ChevronDown, Settings, Cpu } from "lucide-react";
 import { MODEL_OPTIONS } from "@/lib/modelCatalog";
+import { useModelPresets } from "@/lib/useModelPresets";
 
 interface CurrentUser {
   userId: string;
@@ -15,6 +16,8 @@ interface CurrentUser {
 }
 
 export default function UserHeader() {
+  // 实时模型清单；拉不到时下面的 ?? info.models 会回落到内置清单
+  const { presets: livePresets } = useModelPresets();
   const router = useRouter();
   const [user, setUser] = useState<CurrentUser | null>(null);
   const [open, setOpen] = useState(false);
@@ -101,7 +104,7 @@ export default function UserHeader() {
           {Object.entries(MODEL_OPTIONS).map(([provider, info]) => (
             <div key={provider}>
               <p className="px-3 py-1.5 text-xs font-medium text-gray-400 bg-white/2">{info.label}</p>
-              {info.models.map((model) => (
+              {(livePresets[provider] ?? info.models).map((model) => (
                 <button
                   key={model}
                   onClick={() => savePreference(provider, model)}

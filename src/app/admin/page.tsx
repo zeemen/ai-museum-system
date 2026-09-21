@@ -5,15 +5,20 @@ import Link from "next/link";
 import { ArrowLeft, Save, Key, Sliders, ListPlus, BookOpen, Trash2, Plus, Settings2, Loader2, Eye, EyeOff, Users, LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ModelConfig, OptionMenu } from "@/lib/db";
-import { MODEL_PRESETS, VISION_MODEL_PRESETS, PROVIDER_LABELS } from "@/lib/modelCatalog";
+import { PROVIDER_LABELS } from "@/lib/modelCatalog";
+import { useModelPresets } from "@/lib/useModelPresets";
 
 const MODEL_PURPOSE_ROWS = [
-  { kind: "text", label: "文字模型", pp: "text_model_provider", mp: "text_model_name", presets: MODEL_PRESETS },
-  { kind: "visual", label: "视觉模型", pp: "visual_model_provider", mp: "visual_model_name", presets: VISION_MODEL_PRESETS },
+  // presets 不在这里写死：文字模型用实时清单，视觉模型仍用内置清单
+  // （/models 接口不告知模型是否支持图片输入）。
+  { kind: "text", label: "文字模型", pp: "text_model_provider", mp: "text_model_name" },
+  { kind: "visual", label: "视觉模型", pp: "visual_model_provider", mp: "visual_model_name" },
 ] as const;
 
 
 export default function AdminDashboard() {
+  // 实时模型清单。拉不到时返回的就是内置清单，下拉永远不会是空的。
+  const { presets: livePresets, visionPresets, liveProviders } = useModelPresets();
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -248,7 +253,7 @@ export default function AdminDashboard() {
                           className="px-2 py-1.5 text-sm rounded-lg bg-background border border-gray-800 text-white focus:outline-none focus:border-primary/50 disabled:opacity-40"
                         />
                         <datalist id={`${row.kind}-model-presets`}>
-                          {(row.presets[prov as keyof typeof row.presets] ?? []).map((m) => (
+                          {((row.kind === "visual" ? visionPresets : livePresets)[prov] ?? []).map((m) => (
                             <option key={m} value={m} />
                           ))}
                         </datalist>
@@ -259,7 +264,7 @@ export default function AdminDashboard() {
 
                 <div className="flex flex-col gap-5">
                   {(["gemini", "openai", "deepseek", "kimi", "qwen"] as const).map((provider) => {
-                    const presets = MODEL_PRESETS[provider] ?? [];
+                    const presets = livePresets[provider] ?? [];
                     const currentModel = keys[`${provider}_model`] ?? "";
                     const isCustomModel =
                       !!customProviders[provider] ||
@@ -271,6 +276,21 @@ export default function AdminDashboard() {
                       <div key={provider} className="p-4 rounded-xl bg-white/2 border border-white/5 flex flex-col gap-3">
                         <span className="text-sm font-bold text-primary flex items-center gap-2">
                           {PROVIDER_LABELS[provider]}
+                          {/* 清单来源：实时拉取的才是权威的，内置清单可能已经过期 */}
+                          <span
+                            className={`text-[10px] font-medium px-1.5 py-0.5 rounded border ${
+                              liveProviders.includes(provider)
+                                ? "bg-sky-500/15 text-sky-400 border-sky-500/20"
+                                : "bg-white/5 text-gray-500 border-white/10"
+                            }`}
+                            title={
+                              liveProviders.includes(provider)
+                                ? "模型清单实时取自该供应商接口"
+                                : "未能实时拉取（未配密钥或接口不可达），使用内置清单，可能已过期"
+                            }
+                          >
+                            {liveProviders.includes(provider) ? "实时清单" : "内置清单"}
+                          </span>
                           {status?.source === "env" && (
                             <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
                               环境变量

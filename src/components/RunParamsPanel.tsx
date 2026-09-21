@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Settings2, ChevronDown, ChevronUp, Save, Trash2, Type, Image as ImageIcon } from "lucide-react";
 import { MODEL_PRESETS, PROVIDER_LABELS, DEFAULT_MODEL } from "@/lib/modelCatalog";
+import { useModelPresets } from "@/lib/useModelPresets";
 
 /** One model config (a single provider/model/key/base). */
 export interface RunModelConfig {
@@ -122,12 +123,14 @@ interface CategoryEditorProps {
 
 function CategoryEditor({ title, hint, icon, cat, onChange }: CategoryEditorProps) {
   const cfg = getProviderConfig(cat.configs, cat.provider);
-  const presets = MODEL_PRESETS[cat.provider] ?? [];
+  // 实时清单优先；拉不到时 hook 返回的就是内置清单，下拉永远不会是空的
+  const { presets: livePresets } = useModelPresets();
+  const presets = livePresets[cat.provider] ?? [];
   const showAsCustom = cat.custom || (!!cfg.modelName && !presets.includes(cfg.modelName));
 
   const handleProviderChange = (p: string) => {
     const newCfg = getProviderConfig(cat.configs, p);
-    const pPresets = MODEL_PRESETS[p] ?? [];
+    const pPresets = livePresets[p] ?? [];
     const custom = !!newCfg.modelName && !pPresets.includes(newCfg.modelName);
     onChange({ ...cat, provider: p, custom });
   };
